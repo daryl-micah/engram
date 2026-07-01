@@ -1,0 +1,14 @@
+{
+  "name": "engram",
+  "private": true,
+  "scripts": {
+    "backend": "cd backend && uvicorn app.main:app --reload --port 8000",
+    "frontend": "cd frontend && npm run dev",
+    "dev": "concurrently \"npm run backend\" \"npm run frontend\"",
+    "db": "docker compose up -d db",
+    "up": "docker compose up"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0"
+  }
+}
