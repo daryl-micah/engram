@@ -1,0 +1,107 @@
+"use client"
+
+import { useEffect, useRef, useCallback } from "react"
+import * as d3 from "d3"
+import type { EngramNode, EdgeDef } from "@/lib/api"
+
+interface Props {
+  nodes: EngramNode[]
+  edges: EdgeDef[]
+  highlightIds: Set<string>
+  onNodeClick: (node: EngramNode) => void
+}
+
+const COLORS: Record<string, string> = {
+  Decision: "#ff8c00",
+  Bug: "#e63946",
+  Fix: "#2ecc71",
+  Feature: "#3498db",
+  Person: "#cccccc",
+  Convention: "#9b59b6",
+}
+
+export default function ForceGraph({ nodes, edges, highlightIds, onNodeClick }: Props) {
+  const svgRef = useRef<SVGSVGElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  const ticked = useCallback((simulation: d3.Simulation<d3.SimulationNodeDatum, undefined>, link: d3.Selection<SVGLineElement, d3.SimulationNodeDatum, SVGSVGElement, unknown>, node: d3.Selection<SVGCircleElement, d3.SimulationNodeDatum, SVGSVGElement, unknown>, label: d3.Selection<SVGTextElement, d3.SimulationNodeDatum, SVGSVGElement, unknown>) => {
+    link
+      .attr("x1", (d: any) => d.source.x)
+      .attr("y1", (d: any) => d.source.y)
+      .attr("x2", (d: any) => d.target.x)
+      .attr("y2", (d: any) => d.target.y)
+    node.attr("cx", (d: any) => d.x).attr("cy", (d: any) => d.y)
+    label.attr("x", (d: any) => d.x).attr("y", (d: any) => d.y)
+  }, [])
+
+  useEffect(() => {
+    if (!svgRef.current || !containerRef.current) return
+
+    const width = containerRef.current.clientWidth
+    const height = containerRef.current.clientHeight
+    const svg = d3.select(svgRef.current)
+    svg.selectAll("*").remove()
+
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]))
+
+    const simNodes = nodes.map((n) => ({ ...n }))
+    const simLinks = edges
+      .filter((e) => nodeMap.has(e.source_id) && nodeMap.has(e.target_id))
+      .map((e) => ({ source: e.source_id, target: e.target_id, relationship: e.relationship }))
+
+    const simulation = d3
+      .forceSimulation(simNodes)
+      .force("link", d3.forceLink(simLinks).id((d: any) => d.id).distance(120))
+      .force("charge", d3.forceManyBody().strength(-250))
+      .force("center", d3.forceCenter(width / 2, height / 2))
+      .force("collision", d3.forceCollide(30))
+
+    const link = svg
+      .append("g")
+      .selectAll("line")
+      .data(simLinks)
+      .join("line")
+      .attr("stroke", "#2a2d3a")
+      .attr("stroke-width", 1.5)
+      .attr("opacity", 0.6)
+
+    const node = svg
+      .append("g")
+      .selectAll("circle")
+      .data(simNodes)
+      .join("circle")
+      .attr("r", 10)
+      .attr("fill", (d: any) => COLORS[d.type] || "#888")
+      .attr("stroke", (d: any) => (highlightIds.has(d.id) ? "#fff" : "transparent"))
+      .attr("stroke-width", 3)
+      .style("cursor", "pointer")
+      .on("click", (_: any, d: any) => onNodeClick(d))
+      .call(d3.drag<SVGCircleElement, any>()
+        .on("start", (e, d) => { if (!e.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y })
+        .on("drag", (e, d) => { d.fx = e.x; d.fy = e.y })
+        .on("end", (e, d) => { if (!e.active) simulation.alphaTarget(0); d.fx = null; d.fy = null })
+      )
+
+    const label = svg
+      .append("g")
+      .selectAll("text")
+      .data(simNodes)
+      .join("text")
+      .text((d: any) => d.label.length > 20 ? d.label.slice(0, 20) + "…" : d.label)
+      .attr("font-size", 10)
+      .attr("dx", 14)
+      .attr("dy", 4)
+      .attr("fill", "#8b949e")
+      .style("pointer-events", "none")
+
+    simulation.on("tick", () => ticked(simulation, link as any, node as any, label as any))
+
+    return () => { simulation.stop() }
+  }, [nodes, edges, highlightIds, onNodeClick, ticked])
+
+  return (
+    <div ref={containerRef} className="w-full h-full">
+      <svg ref={svgRef} className="w-full h-full" />
+    </div>
+  )
+}
