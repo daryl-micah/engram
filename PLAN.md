@@ -83,7 +83,7 @@ Observability: Sentry, Datadog
 
 ### Commits
 ```
-a18cae1 fix(backend): preserve merge_duplicates edges, improve responsive/empty/keys/CORS
+52f423e feat: P3 production-ready — tests, edge labels, responsive layout, CORS hardening
 61d4a99 feat(frontend): add loading/error states, color legend, edge-node highlight, clean query reset
 563b44d chore(root): mark all P0 tasks as completed in PLAN.md
 d935927 feat(frontend): wire timeline slider to filter graph by created_at
