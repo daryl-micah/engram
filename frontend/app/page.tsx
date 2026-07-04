@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo } from "react"
+import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Sparkles, RefreshCw, Network, GitBranch, Layers } from "lucide-react"
 import ForceGraph from "@/components/ForceGraph"
@@ -36,23 +36,30 @@ export default function Home() {
   const { isSignedIn } = useAuth()
   const clerk = useClerk()
 
-  const loadGraph = useCallback(async (): Promise<GraphData | null> => {
+  const loadGraph = useCallback(async (signal?: AbortSignal): Promise<GraphData | null> => {
     setGraphLoading(true)
     try {
-      const data = await fetchGraph()
+      const data = await fetchGraph(signal)
       setAllGraphData(data)
       return data
-    } catch {
-      toast.error("Failed to load graph data")
+    } catch (err) {
+      // A cancelled request (unmount / superseded) is expected — don't alarm the user.
+      if ((err as Error)?.name !== "AbortError") toast.error("Failed to load graph data")
       return null
     } finally {
-      setGraphLoading(false)
+      if (!signal?.aborted) setGraphLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    loadGraph()
+    const controller = new AbortController()
+    loadGraph(controller.signal)
+    return () => controller.abort()
   }, [loadGraph])
+
+  // Tracks the in-flight query so a newer question cancels an older one,
+  // preventing out-of-order responses from clobbering fresher results.
+  const queryController = useRef<AbortController | null>(null)
 
   const clearSelection = useCallback(() => {
     setSelectedNode(null)
@@ -106,18 +113,24 @@ export default function Home() {
   )
 
   const handleAsk = async (question: string) => {
+    // Cancel any query still in flight so its late response can't overwrite this one.
+    queryController.current?.abort()
+    const controller = new AbortController()
+    queryController.current = controller
+
     setQueryLoading(true)
     setQueryResult(null)
     setHighlightIds(new Set())
     setSelectedNode(null)
     try {
-      const result = await queryMemories(question)
+      const result = await queryMemories(question, controller.signal)
       setQueryResult(result)
       setHighlightIds(new Set(result.source_nodes.map((n) => n.id)))
-    } catch {
-      toast.error("Query failed. Please try again.")
+    } catch (err) {
+      if ((err as Error)?.name !== "AbortError") toast.error("Query failed. Please try again.")
+    } finally {
+      if (!controller.signal.aborted) setQueryLoading(false)
     }
-    setQueryLoading(false)
   }
 
   const handleIngest = async () => {

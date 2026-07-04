@@ -53,22 +53,34 @@ export interface IntegrationTestResponse {
 // BFF API routes (Next.js API routes proxying to backend)
 const API = "/api"
 
-export async function fetchGraph(): Promise<GraphData> {
+export async function fetchGraph(signal?: AbortSignal): Promise<GraphData> {
   const res = await fetch(`${API}/graph`, {
     cache: 'no-store',
+    signal,
   })
   if (!res.ok) throw new Error("failed to fetch graph")
-  return res.json()
+  const data = await res.json()
+  // Never trust the wire shape: default missing/malformed collections to [] so
+  // downstream `.map`/`.filter` can't throw on an unexpected payload.
+  return {
+    nodes: Array.isArray(data?.nodes) ? data.nodes : [],
+    edges: Array.isArray(data?.edges) ? data.edges : [],
+  }
 }
 
-export async function queryMemories(question: string): Promise<QueryResult> {
+export async function queryMemories(question: string, signal?: AbortSignal): Promise<QueryResult> {
   const res = await fetch(`${API}/query`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question }),
+    signal,
   })
   if (!res.ok) throw new Error("query failed")
-  return res.json()
+  const data = await res.json()
+  return {
+    answer: typeof data?.answer === "string" ? data.answer : "",
+    source_nodes: Array.isArray(data?.source_nodes) ? data.source_nodes : [],
+  }
 }
 
 export async function triggerIngest(): Promise<{ ingested: number }> {
