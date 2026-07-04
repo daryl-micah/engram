@@ -83,6 +83,8 @@ Observability: Sentry, Datadog
 
 ### Commits
 ```
+61d4a99 feat(frontend): add loading/error states, color legend, edge-node highlight, clean query reset
+563b44d chore(root): mark all P0 tasks as completed in PLAN.md
 d935927 feat(frontend): wire timeline slider to filter graph by created_at
 c86fb74 chore(root): add PLAN.md as master doc and add AGENTS.md to gitignore
 c19b4e9 feat(frontend): wire main page layout with API client and memory graph interactions
@@ -107,11 +109,11 @@ a15183e feat(backend): implement CogneeClient with in-memory fallback and all 4 
 - [x] Wire real Cognee + Postgres (cognee.add / cognee.search alongside in-memory fallback)
 - [x] Pre-seed from real open-source repo (`POST /api/seed?repo=org/repo&limit=20`)
 
-### Priority 2 — UX complete
-- [ ] Loading/error states (spinners, skeletons, error toasts)
-- [ ] Node type color legend in the UI (matching 🟠🔴🟢🔵⚪🟣)
-- [ ] Clear highlights between AskBar queries (reset + re-highlight cleanly)
-- [ ] Hover edge → highlight connected nodes
+### Priority 2 — UX complete ✅
+- [x] Loading/error states (spinners, error toasts for all API failures)
+- [x] Node type color legend in the UI (6 colored dots with labels)
+- [x] Clear highlights between AskBar queries (reset + re-highlight cleanly)
+- [x] Hover edge → highlight connected nodes (purple stroke on connected nodes)
 
 ### Priority 3 — Production-ready
 - [ ] Backend unit tests (agents, integrations, cognee client)
@@ -145,21 +147,14 @@ a15183e feat(backend): implement CogneeClient with in-memory fallback and all 4 
 ### Phase 1: Quick Wins (3-4 days)
 
 #### Task 1: Project Setup & Shared Infrastructure (2-3 hours)
-- [ ] Add 8 new credential fields to `backend/app/config.py`:
-  - `discord_token`, `discord_guild_ids`, `discord_channel_ids`
-  - `gitlab_token`, `gitlab_url`
-  - `sentry_auth_token`, `sentry_org_slug`, `sentry_project_slugs`
-  - `linear_api_key`
-  - `jira_url`, `jira_email`, `jira_token`, `jira_custom_field_mapping`
-  - `confluence_url`, `confluence_token`, `confluence_space_keys`
-  - `datadog_api_key`, `datadog_app_key`, `datadog_monitor_tags`
-  - `google_docs_credentials_path`, `google_docs_token_path`
-- [ ] Add dependencies to `backend/pyproject.toml`:
-  - Phase 1: `discord.py^2.3.0`, `python-gitlab^4.0.0`
-  - Phase 2: `gql^3.5.0`, `jira^3.5.0`
-  - Phase 3: `atlassian-python-api^3.41.0`, `beautifulsoup4^4.12.0`, `datadog-api-client^2.22.0`, `google-api-python-client^2.118.0`, `google-auth^2.27.0`, `google-auth-oauthlib^1.2.0`
+- [x] Add Phase 1 credential fields to `backend/app/config.py`:
+  - `discord_token`, `gitlab_token`, `gitlab_url`, `sentry_token`, `sentry_org`, `sentry_project`
+- [x] Add Phase 1 dependencies to `backend/pyproject.toml`:
+  - `python-gitlab>=4.0.0` (Discord/Sentry use httpx, already present)
+- [ ] Add remaining credential fields for Phase 2-3 integrations
+- [ ] Add remaining dependencies for Phase 2-3 integrations
 - [ ] Run `uv sync` to install and update `uv.lock`
-- [ ] Update `.env.example` with all new credential fields
+- [x] Update `.env.example` with Phase 1 credential fields
 
 #### Task 2: Discord Integration (8-12 hours)
 - [ ] Create `backend/app/integrations/discord.py`
