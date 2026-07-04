@@ -42,8 +42,9 @@ query ($teamId: String!, $cursor: String) {
 
 
 class LinearIntegration(BaseIntegration):
-    def __init__(self):
-        self.api_key = settings.linear_api_key
+    def __init__(self, creds: dict[str, str] | None = None):
+        super().__init__(creds)
+        self.api_key = self._cred("api_key", settings.linear_api_key)
         self.api_url = "https://api.linear.app/graphql"
 
     def _headers(self):

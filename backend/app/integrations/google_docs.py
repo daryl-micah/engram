@@ -25,9 +25,10 @@ SEARCH_QUERY = (
 
 
 class GoogleDocsIntegration(BaseIntegration):
-    def __init__(self):
-        self.credentials_path = settings.google_docs_credentials_path
-        self.token_path = settings.google_docs_token_path or "token.json"
+    def __init__(self, creds: dict[str, str] | None = None):
+        super().__init__(creds)
+        self.credentials_path = self._cred("credentials_path", settings.google_docs_credentials_path)
+        self.token_path = self._cred("token_path", settings.google_docs_token_path) or "token.json"
 
     def _get_token(self) -> str | None:
         try:

@@ -59,16 +59,41 @@ class IntegrationStatus(str, Enum):
     error = "error"
 
 
+class IntegrationField(BaseModel):
+    key: str
+    label: str
+    type: str = "password"
+    required: bool = True
+    placeholder: str = ""
+    help: str = ""
+
+
 class IntegrationInfo(BaseModel):
     name: str
     display_name: str
     status: IntegrationStatus
     enabled: bool
     mock_mode: bool
+    # True when the signed-in user has stored credentials for this source.
+    connected: bool = False
+    # True when the source is configured via server env (legacy fallback).
+    via_env: bool = False
+    # Fields the UI should collect to connect this source.
+    fields: list[IntegrationField] = []
+    docs_url: str = ""
 
 
 class IntegrationsResponse(BaseModel):
     integrations: list[IntegrationInfo]
+
+
+class IntegrationConnectRequest(BaseModel):
+    secrets: dict[str, str]
+
+
+class IntegrationConnectResponse(BaseModel):
+    name: str
+    connected: bool
 
 
 class IntegrationToggleResponse(BaseModel):

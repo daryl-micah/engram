@@ -12,10 +12,11 @@ DD_BASE = "https://api.datadoghq.com"
 
 
 class DatadogIntegration(BaseIntegration):
-    def __init__(self):
-        self.api_key = settings.datadog_api_key
-        self.app_key = settings.datadog_app_key
-        self.monitor_tags = settings.datadog_monitor_tags
+    def __init__(self, creds: dict[str, str] | None = None):
+        super().__init__(creds)
+        self.api_key = self._cred("api_key", settings.datadog_api_key)
+        self.app_key = self._cred("app_key", settings.datadog_app_key)
+        self.monitor_tags = self._cred("monitor_tags", settings.datadog_monitor_tags)
 
     async def fetch(self) -> list[EngramNode]:
         if not self.api_key or not self.app_key:

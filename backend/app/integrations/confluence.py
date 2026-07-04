@@ -17,12 +17,13 @@ CQL_TEMPLATE = (
 
 
 class ConfluenceIntegration(BaseIntegration):
-    def __init__(self):
-        self.token = settings.confluence_token
-        base = settings.confluence_url.rstrip("/")
+    def __init__(self, creds: dict[str, str] | None = None):
+        super().__init__(creds)
+        self.token = self._cred("token", settings.confluence_token)
+        base = self._cred("url", settings.confluence_url).rstrip("/")
         self.api_base = urljoin(base + "/", "rest/api")
         self.content_url = urljoin(self.api_base + "/", "content")
-        self.space_keys = [s.strip() for s in settings.confluence_space_keys.split(",") if s.strip()] if settings.confluence_space_keys else []
+        self.space_keys = [s.strip() for s in self._cred("space_keys", settings.confluence_space_keys).split(",") if s.strip()]
 
     def _auth_headers(self) -> dict:
         return {"Authorization": f"Bearer {self.token}"}

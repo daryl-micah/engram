@@ -27,16 +27,34 @@ export interface QueryResult {
   source_nodes: EngramNode[]
 }
 
+export interface IntegrationField {
+  key: string
+  label: string
+  type: "password" | "text"
+  required: boolean
+  placeholder: string
+  help: string
+}
+
 export interface IntegrationInfo {
   name: string
   display_name: string
   status: "configured" | "missing" | "error"
   enabled: boolean
   mock_mode: boolean
+  connected: boolean
+  via_env: boolean
+  fields: IntegrationField[]
+  docs_url: string
 }
 
 export interface IntegrationsResponse {
   integrations: IntegrationInfo[]
+}
+
+export interface IntegrationConnectResponse {
+  name: string
+  connected: boolean
 }
 
 export interface IntegrationToggleResponse {
@@ -110,5 +128,29 @@ export async function toggleIntegration(name: string): Promise<IntegrationToggle
 export async function testIntegration(name: string): Promise<IntegrationTestResponse> {
   const res = await fetch(`${API}/integrations/${name}/test`, { method: "POST" })
   if (!res.ok) throw new Error("failed to test integration")
+  return res.json()
+}
+
+export async function connectIntegration(
+  name: string,
+  secrets: Record<string, string>
+): Promise<IntegrationConnectResponse> {
+  const res = await fetch(`${API}/integrations/${name}/connect`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secrets }),
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data?.detail || data?.error || "failed to connect integration")
+  }
+  return res.json()
+}
+
+export async function disconnectIntegration(
+  name: string
+): Promise<IntegrationConnectResponse> {
+  const res = await fetch(`${API}/integrations/${name}/disconnect`, { method: "POST" })
+  if (!res.ok) throw new Error("failed to disconnect integration")
   return res.json()
 }

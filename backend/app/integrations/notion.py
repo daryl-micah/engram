@@ -8,8 +8,9 @@ logger = logging.getLogger(__name__)
 
 
 class NotionIntegration(BaseIntegration):
-    def __init__(self):
-        self.token = settings.notion_token
+    def __init__(self, creds: dict[str, str] | None = None):
+        super().__init__(creds)
+        self.token = self._cred("token", settings.notion_token)
 
     async def fetch(self) -> list[EngramNode]:
         try:

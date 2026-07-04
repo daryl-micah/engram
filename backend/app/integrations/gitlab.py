@@ -8,9 +8,10 @@ logger = logging.getLogger(__name__)
 
 
 class GitLabIntegration(BaseIntegration):
-    def __init__(self):
-        self.token = settings.gitlab_token
-        self.url = settings.gitlab_url
+    def __init__(self, creds: dict[str, str] | None = None):
+        super().__init__(creds)
+        self.token = self._cred("token", settings.gitlab_token)
+        self.url = self._cred("url", settings.gitlab_url)
 
     async def fetch(self) -> list[EngramNode]:
         try:

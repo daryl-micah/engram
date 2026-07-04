@@ -14,10 +14,11 @@ FIELDS = ["summary", "description", "issuetype", "status", "labels", "assignee",
 
 
 class JiraIntegration(BaseIntegration):
-    def __init__(self):
-        self.url = settings.jira_url.rstrip("/")
-        self.email = settings.jira_email
-        self.token = settings.jira_token
+    def __init__(self, creds: dict[str, str] | None = None):
+        super().__init__(creds)
+        self.url = self._cred("url", settings.jira_url).rstrip("/")
+        self.email = self._cred("email", settings.jira_email)
+        self.token = self._cred("token", settings.jira_token)
 
     def _auth_header(self):
         raw = f"{self.email}:{self.token}"

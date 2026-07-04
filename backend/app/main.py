@@ -3,14 +3,16 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import router, cognee
+from app.api.routes import router
 from app.config import settings
+from app.services.memory import registry, PUBLIC_USER
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initialize the single shared memory store before serving requests.
-    await cognee.initialize()
+    # Warm the shared/public memory partition before serving. Per-user
+    # partitions are created lazily on first authenticated request.
+    await registry.get(PUBLIC_USER)
     yield
 
 

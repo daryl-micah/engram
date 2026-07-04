@@ -1,228 +1,197 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.auth import require_auth
+from app.auth import require_auth, optional_auth
 from app.agents.harvest_agent import HarvestAgent
 from app.agents.surface_agent import SurfaceAgent
 from app.agents.query_agent import QueryAgent
 from app.models.nodes import (
     QueryRequest, QueryResponse, GraphResponse, MemoryStats,
-    IntegrationsResponse, IntegrationInfo, IntegrationStatus,
-    IntegrationToggleResponse, IntegrationTestResponse
+    IntegrationsResponse, IntegrationInfo, IntegrationStatus, IntegrationField,
+    IntegrationToggleResponse, IntegrationTestResponse,
+    IntegrationConnectRequest, IntegrationConnectResponse,
 )
-from app.services.cognee_client import CogneeClient
 from app.config import settings
-from app.integrations.base import BaseIntegration
-from app.integrations.github import GitHubIntegration
-from app.integrations.slack import SlackIntegration
-from app.integrations.notion import NotionIntegration
-from app.integrations.discord import DiscordIntegration
-from app.integrations.gitlab import GitLabIntegration
-from app.integrations.sentry import SentryIntegration
-from app.integrations.linear import LinearIntegration
-from app.integrations.jira import JiraIntegration
-from app.integrations.google_docs import GoogleDocsIntegration
-from app.integrations.datadog import DatadogIntegration
-from app.integrations.confluence import ConfluenceIntegration
+from app.integrations.registry import REGISTRY, env_configured
+from app.services.credential_vault import vault
+from app.services.memory import registry as memory_registry, user_id_from_claims
 
 router = APIRouter()
 
-# Single shared memory store: all agents and routes read/write the same
-# CogneeClient so ingested nodes are visible to /graph, /query, /surface, /stats.
-cognee = CogneeClient()
-harvest = HarvestAgent(cognee=cognee)
-surface = SurfaceAgent(cognee=cognee)
-query_agent = QueryAgent(cognee=cognee)
 
+# --- Memory endpoints (scoped to the signed-in user) --------------------
 
-@router.post("/ingest", dependencies=[Depends(require_auth)])
-async def ingest():
-    nodes = await harvest.run()
+@router.post("/ingest")
+async def ingest(claims: dict | None = Depends(require_auth)):
+    user = user_id_from_claims(claims)
+    cognee = await memory_registry.get(user)
+    agent = HarvestAgent(cognee=cognee, user_id=user)
+    nodes = await agent.run()
     return {"ingested": len(nodes)}
 
 
-@router.post("/surface", dependencies=[Depends(require_auth)])
-async def surface_run():
-    result = await surface.run()
-    return result
+@router.post("/surface")
+async def surface_run(claims: dict | None = Depends(require_auth)):
+    user = user_id_from_claims(claims)
+    cognee = await memory_registry.get(user)
+    return await SurfaceAgent(cognee=cognee).run()
 
 
 @router.post("/query", response_model=QueryResponse)
-async def query(req: QueryRequest):
-    return await query_agent.run(req.question)
+async def query(req: QueryRequest, claims: dict | None = Depends(optional_auth)):
+    user = user_id_from_claims(claims)
+    cognee = await memory_registry.get(user)
+    return await QueryAgent(cognee=cognee).run(req.question)
 
 
 @router.get("/graph", response_model=GraphResponse)
-async def get_graph():
+async def get_graph(claims: dict | None = Depends(optional_auth)):
+    user = user_id_from_claims(claims)
+    cognee = await memory_registry.get(user)
     nodes, edges = await cognee.get_graph()
     return GraphResponse(nodes=nodes, edges=edges)
 
 
 @router.get("/stats", response_model=MemoryStats)
-async def memory_stats():
+async def memory_stats(claims: dict | None = Depends(optional_auth)):
+    user = user_id_from_claims(claims)
+    cognee = await memory_registry.get(user)
     return await cognee.stats()
 
 
-@router.post("/forget", dependencies=[Depends(require_auth)])
-async def forget(older_than_days: int = 30):
+@router.post("/forget")
+async def forget(older_than_days: int = 30, claims: dict | None = Depends(require_auth)):
+    user = user_id_from_claims(claims)
+    cognee = await memory_registry.get(user)
     stale = await cognee.forget(older_than_days=older_than_days)
     return {"forgotten": len(stale)}
 
 
-@router.post("/seed", dependencies=[Depends(require_auth)])
-async def seed(repo: str = Query(default="vercel/next.js"), limit: int = Query(default=20)):
-    nodes = await harvest.seed_from_repo(repo, limit=limit)
+@router.post("/seed")
+async def seed(
+    repo: str = Query(default="vercel/next.js"),
+    limit: int = Query(default=20),
+    claims: dict | None = Depends(require_auth),
+):
+    user = user_id_from_claims(claims)
+    cognee = await memory_registry.get(user)
+    agent = HarvestAgent(cognee=cognee, user_id=user)
+    nodes = await agent.seed_from_repo(repo, limit=limit)
     if not nodes:
         raise HTTPException(status_code=502, detail=f"Failed to seed from {repo}")
     return {"seeded": len(nodes), "repo": repo}
 
 
-# Integration management endpoints
-INTEGRATION_CONFIGS = {
-    "github": {"token_field": "github_token", "display_name": "GitHub"},
-    "slack": {"token_field": "slack_token", "display_name": "Slack"},
-    "notion": {"token_field": "notion_token", "display_name": "Notion"},
-    "discord": {"token_field": "discord_token", "display_name": "Discord"},
-    "gitlab": {"token_field": "gitlab_token", "display_name": "GitLab"},
-    "sentry": {"token_field": "sentry_token", "display_name": "Sentry"},
-    "linear": {"token_field": "linear_api_key", "display_name": "Linear"},
-    "jira": {"token_field": "jira_token", "display_name": "Jira"},
-    "confluence": {"token_field": "confluence_token", "display_name": "Confluence"},
-    "datadog": {"token_field": "datadog_api_key", "display_name": "Datadog"},
-    "google_docs": {"token_field": "google_docs_credentials_path", "display_name": "Google Docs"},
-}
+# --- Integration management (per-user credentials) ----------------------
 
-# Explicit name -> class registry. Preferred over deriving a class name from the
-# slug via __import__/getattr, which silently breaks on casing (e.g. "github"
-# -> "GithubIntegration", but the real class is "GitHubIntegration").
-INTEGRATION_CLASSES: dict[str, type[BaseIntegration]] = {
-    "github": GitHubIntegration,
-    "slack": SlackIntegration,
-    "notion": NotionIntegration,
-    "discord": DiscordIntegration,
-    "gitlab": GitLabIntegration,
-    "sentry": SentryIntegration,
-    "linear": LinearIntegration,
-    "jira": JiraIntegration,
-    "confluence": ConfluenceIntegration,
-    "datadog": DatadogIntegration,
-    "google_docs": GoogleDocsIntegration,
-}
-
-
-def _get_integration_status(name: str, config: dict) -> IntegrationStatus:
-    """Determine integration status based on token presence."""
-    token_value = getattr(settings, config["token_field"], "")
-    if not token_value:
-        return IntegrationStatus.missing
-    return IntegrationStatus.configured
-
-
-def _is_integration_enabled(name: str) -> bool:
-    """Check if integration is enabled (not in disabled list)."""
-    disabled = settings.disabled_integrations.split(",")
-    disabled = [d.strip().lower() for d in disabled if d.strip()]
-    return name.lower() not in disabled
+def _require_known(name: str):
+    spec = REGISTRY.get(name)
+    if spec is None:
+        raise HTTPException(status_code=404, detail=f"Integration '{name}' not found")
+    return spec
 
 
 @router.get("/integrations", response_model=IntegrationsResponse)
-async def get_integrations():
-    """Get status of all integrations."""
+async def get_integrations(claims: dict | None = Depends(optional_auth)):
+    """List every source with this user's connection state and connect fields."""
+    user = user_id_from_claims(claims)
     integrations = []
-    
-    for name, config in INTEGRATION_CONFIGS.items():
-        status = _get_integration_status(name, config)
-        enabled = _is_integration_enabled(name)
-        
+    for name, spec in REGISTRY.items():
+        connected = await vault.has(user, name)
+        via_env = env_configured(name)
+        enabled = await vault.is_enabled(user, name)
+        status = (
+            IntegrationStatus.configured
+            if (connected or via_env)
+            else IntegrationStatus.missing
+        )
         integrations.append(IntegrationInfo(
             name=name,
-            display_name=config["display_name"],
+            display_name=spec.display_name,
             status=status,
             enabled=enabled,
-            mock_mode=settings.mock_mode
+            mock_mode=settings.mock_mode,
+            connected=connected,
+            via_env=via_env,
+            fields=[IntegrationField(**f.__dict__) for f in spec.fields],
+            docs_url=spec.docs_url,
         ))
-    
     return IntegrationsResponse(integrations=integrations)
 
 
-@router.post(
-    "/integrations/{name}/toggle",
-    response_model=IntegrationToggleResponse,
-    dependencies=[Depends(require_auth)],
-)
-async def toggle_integration(name: str):
-    """Toggle integration on/off by updating disabled_integrations config."""
-    if name not in INTEGRATION_CONFIGS:
-        raise HTTPException(status_code=404, detail=f"Integration '{name}' not found")
-    
-    # Parse current disabled list
-    disabled = settings.disabled_integrations.split(",")
-    disabled = [d.strip().lower() for d in disabled if d.strip()]
-    
-    # Toggle the integration
-    name_lower = name.lower()
-    if name_lower in disabled:
-        disabled.remove(name_lower)
-        enabled = True
-    else:
-        disabled.append(name_lower)
-        enabled = False
-    
-    # Update settings (Note: This only updates in-memory. For persistence,
-    # the frontend should write to .env or a config file)
-    settings.disabled_integrations = ",".join(disabled)
-    
+@router.post("/integrations/{name}/connect", response_model=IntegrationConnectResponse)
+async def connect_integration(
+    name: str,
+    body: IntegrationConnectRequest,
+    claims: dict | None = Depends(require_auth),
+):
+    """Store (encrypted) credentials for this source for the signed-in user."""
+    spec = _require_known(name)
+    user = user_id_from_claims(claims)
+
+    # Validate required fields are present.
+    missing = [
+        f.label for f in spec.fields
+        if f.required and not (body.secrets.get(f.key) or "").strip()
+    ]
+    if missing:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Missing required field(s): {', '.join(missing)}",
+        )
+
+    # Keep only recognised keys.
+    allowed_keys = {f.key for f in spec.fields}
+    secrets = {k: v for k, v in body.secrets.items() if k in allowed_keys}
+
+    await vault.upsert(user, name, secrets)
+    await vault.set_enabled(user, name, True)
+    return IntegrationConnectResponse(name=name, connected=True)
+
+
+@router.post("/integrations/{name}/disconnect", response_model=IntegrationConnectResponse)
+async def disconnect_integration(name: str, claims: dict | None = Depends(require_auth)):
+    _require_known(name)
+    user = user_id_from_claims(claims)
+    await vault.delete(user, name)
+    return IntegrationConnectResponse(name=name, connected=False)
+
+
+@router.post("/integrations/{name}/toggle", response_model=IntegrationToggleResponse)
+async def toggle_integration(name: str, claims: dict | None = Depends(require_auth)):
+    _require_known(name)
+    user = user_id_from_claims(claims)
+    enabled = not await vault.is_enabled(user, name)
+    await vault.set_enabled(user, name, enabled)
     return IntegrationToggleResponse(name=name, enabled=enabled)
 
 
-@router.post(
-    "/integrations/{name}/test",
-    response_model=IntegrationTestResponse,
-    dependencies=[Depends(require_auth)],
-)
-async def test_integration(name: str):
-    """Test integration connection."""
-    if name not in INTEGRATION_CONFIGS:
-        raise HTTPException(status_code=404, detail=f"Integration '{name}' not found")
-    
-    config = INTEGRATION_CONFIGS[name]
-    token_value = getattr(settings, config["token_field"], "")
-    
-    if not token_value:
+@router.post("/integrations/{name}/test", response_model=IntegrationTestResponse)
+async def test_integration(name: str, claims: dict | None = Depends(require_auth)):
+    spec = _require_known(name)
+    user = user_id_from_claims(claims)
+
+    secrets = await vault.get_secrets(user, name)
+    if not secrets and not env_configured(name):
         return IntegrationTestResponse(
-            name=name,
-            success=False,
-            message=f"No token configured for {config['display_name']}"
-        )
-    
-    if settings.mock_mode:
-        return IntegrationTestResponse(
-            name=name,
-            success=True,
-            message=f"Mock mode enabled - {config['display_name']} would be tested with real API"
-        )
-    
-    # In real mode, actually probe the integration by running a fetch. This
-    # exercises the real API/token rather than only confirming the class can be
-    # instantiated (which would "succeed" even with an invalid token).
-    integration_class = INTEGRATION_CLASSES.get(name)
-    if integration_class is None:
-        return IntegrationTestResponse(
-            name=name,
-            success=False,
-            message=f"No integration implementation registered for {config['display_name']}"
+            name=name, success=False,
+            message=f"No credentials stored for {spec.display_name}. Connect it first.",
         )
 
+    if settings.mock_mode:
+        return IntegrationTestResponse(
+            name=name, success=True,
+            message=f"Mock mode — {spec.display_name} credentials look valid.",
+        )
+
+    # Real mode: actually probe the source with the stored credentials.
     try:
-        integration = integration_class()
+        integration = spec.cls(secrets) if secrets else spec.cls()
         nodes = await integration.fetch()
         return IntegrationTestResponse(
-            name=name,
-            success=True,
-            message=f"Connected to {config['display_name']} — fetched {len(nodes)} item(s)"
+            name=name, success=True,
+            message=f"Connected to {spec.display_name} — fetched {len(nodes)} item(s).",
         )
     except Exception as e:
         return IntegrationTestResponse(
-            name=name,
-            success=False,
-            message=f"Connection failed: {str(e)}"
+            name=name, success=False, message=f"Connection failed: {e}",
         )

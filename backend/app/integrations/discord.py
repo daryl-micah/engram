@@ -13,8 +13,9 @@ logger = logging.getLogger(__name__)
 
 
 class DiscordIntegration(BaseIntegration):
-    def __init__(self):
-        self.token = settings.discord_token
+    def __init__(self, creds: dict[str, str] | None = None):
+        super().__init__(creds)
+        self.token = self._cred("token", settings.discord_token)
         self.api_base = "https://discord.com/api/v10"
         self._rate_limiter = defaultdict(lambda: {"remaining": 50, "reset": 0.0})
 

@@ -14,10 +14,11 @@ _STACK_TRACE_RE = re.compile(r'^\s*(?:at |File |")?([^("]+?)\((:?\d+)\)', re.MUL
 
 
 class SentryIntegration(BaseIntegration):
-    def __init__(self):
-        self.token = settings.sentry_token
-        self.org = settings.sentry_org
-        self.project = settings.sentry_project
+    def __init__(self, creds: dict[str, str] | None = None):
+        super().__init__(creds)
+        self.token = self._cred("token", settings.sentry_token)
+        self.org = self._cred("org", settings.sentry_org)
+        self.project = self._cred("project", settings.sentry_project)
 
     def _extract_stack_trace_summary(self, issue: dict) -> str:
         metadata = issue.get("metadata", {})

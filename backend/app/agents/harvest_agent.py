@@ -2,56 +2,38 @@ import logging
 from datetime import datetime
 
 from app.agents.base import BaseAgent
-from app.config import settings
-from app.integrations.github import GitHubIntegration
-from app.integrations.slack import SlackIntegration
-from app.integrations.notion import NotionIntegration
-from app.integrations.discord import DiscordIntegration
-from app.integrations.gitlab import GitLabIntegration
-from app.integrations.sentry import SentryIntegration
-from app.integrations.linear import LinearIntegration
-from app.integrations.jira import JiraIntegration
-from app.integrations.google_docs import GoogleDocsIntegration
-from app.integrations.datadog import DatadogIntegration
-from app.integrations.confluence import ConfluenceIntegration
+from app.integrations.registry import REGISTRY, env_configured
 from app.models.nodes import EngramNode, NodeType
 from app.services.cognee_client import CogneeClient
+from app.services.credential_vault import vault
+from app.services.memory import PUBLIC_USER
 
 logger = logging.getLogger(__name__)
 
 
 class HarvestAgent(BaseAgent):
-    def __init__(self, cognee: CogneeClient | None = None):
+    def __init__(self, cognee: CogneeClient | None = None, user_id: str = PUBLIC_USER):
         super().__init__()
         self.cognee = cognee or CogneeClient()
+        self.user_id = user_id
 
-    def _build_integrations(self) -> list:
-        """Build the active integration list from current settings.
+    async def _build_integrations(self) -> list:
+        """Build the active integration list for this user.
 
-        Built fresh on each run so that runtime changes to
-        ``disabled_integrations`` (via the toggle endpoint) take effect.
+        A source is included when it's enabled and has credentials — either
+        entered by the user (vault) or provided via env as a fallback. Built
+        fresh each run so connect/disconnect/toggle take effect immediately.
         """
-        disabled = settings.disabled_integrations.split(",")
-        disabled = [d.strip().lower() for d in disabled if d.strip()]
-
-        candidates = [
-            ("github", settings.github_token, GitHubIntegration),
-            ("slack", settings.slack_token, SlackIntegration),
-            ("notion", settings.notion_token, NotionIntegration),
-            ("discord", settings.discord_token, DiscordIntegration),
-            ("gitlab", settings.gitlab_token, GitLabIntegration),
-            ("sentry", settings.sentry_token, SentryIntegration),
-            ("linear", settings.linear_api_key, LinearIntegration),
-            ("jira", settings.jira_token, JiraIntegration),
-            ("google_docs", settings.google_docs_credentials_path, GoogleDocsIntegration),
-            ("datadog", settings.datadog_api_key, DatadogIntegration),
-            ("confluence", settings.confluence_token, ConfluenceIntegration),
-        ]
-        return [
-            cls()
-            for name, token, cls in candidates
-            if token and name not in disabled
-        ]
+        integrations = []
+        for name, spec in REGISTRY.items():
+            if not await vault.is_enabled(self.user_id, name):
+                continue
+            secrets = await vault.get_secrets(self.user_id, name)
+            if secrets:
+                integrations.append(spec.cls(secrets))
+            elif env_configured(name):
+                integrations.append(spec.cls())
+        return integrations
 
     async def run(self) -> list[EngramNode]:
         if self.mock_mode:
@@ -59,7 +41,7 @@ class HarvestAgent(BaseAgent):
             return await self._seed_mock_data()
 
         all_nodes = []
-        for integration in self._build_integrations():
+        for integration in await self._build_integrations():
             try:
                 nodes = await integration.fetch()
                 for node in nodes:

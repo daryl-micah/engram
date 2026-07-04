@@ -5,7 +5,13 @@ import { motion } from "framer-motion"
 import { Plug, CheckCircle2, FlaskConical } from "lucide-react"
 import { IntegrationCard } from "@/components/IntegrationCard"
 import { IntegrationTestModal } from "@/components/IntegrationTestModal"
-import { getIntegrations, toggleIntegration, testIntegration } from "@/lib/api"
+import { ConnectIntegrationModal } from "@/components/ConnectIntegrationModal"
+import {
+  getIntegrations,
+  toggleIntegration,
+  testIntegration,
+  disconnectIntegration,
+} from "@/lib/api"
 import type { IntegrationInfo, IntegrationTestResponse } from "@/lib/api"
 import { toast } from "sonner"
 import { useAuth, useClerk } from "@clerk/nextjs"
@@ -15,6 +21,7 @@ export default function IntegrationsPage() {
   const [loading, setLoading] = useState(true)
   const [testResult, setTestResult] = useState<IntegrationTestResponse | null>(null)
   const [showTestModal, setShowTestModal] = useState(false)
+  const [connectTarget, setConnectTarget] = useState<IntegrationInfo | null>(null)
 
   const { isSignedIn } = useAuth()
   const clerk = useClerk()
@@ -71,10 +78,38 @@ export default function IntegrationsPage() {
     }
   }
 
+  const handleConnect = (integration: IntegrationInfo) => {
+    if (!requireSignIn()) return
+    setConnectTarget(integration)
+  }
+
+  const handleDisconnect = async (name: string) => {
+    if (!requireSignIn()) return
+    try {
+      await disconnectIntegration(name)
+      setIntegrations((prev) =>
+        prev.map((int) =>
+          int.name === name
+            ? { ...int, connected: false, status: int.via_env ? int.status : "missing" }
+            : int
+        )
+      )
+      toast.success(`${name} disconnected`)
+    } catch (error) {
+      toast.error(`Failed to disconnect ${name}`)
+      console.error(error)
+    }
+  }
+
+  const handleConnected = () => {
+    // Refetch so the newly connected source shows its live status/fields.
+    loadIntegrations()
+  }
+
   const stats = useMemo(() => {
-    const configured = integrations.filter((i) => i.status === "configured").length
-    const enabled = integrations.filter((i) => i.enabled).length
-    return { total: integrations.length, configured, enabled }
+    const connected = integrations.filter((i) => i.connected || i.via_env).length
+    const enabled = integrations.filter((i) => (i.connected || i.via_env) && i.enabled).length
+    return { total: integrations.length, connected, enabled }
   }, [integrations])
 
   return (
@@ -104,7 +139,7 @@ export default function IntegrationsPage() {
 
           <div className="flex gap-3">
             <StatChip icon={Plug} label="Sources" value={stats.total} />
-            <StatChip icon={CheckCircle2} label="Configured" value={stats.configured} accent />
+            <StatChip icon={CheckCircle2} label="Connected" value={stats.connected} accent />
             <StatChip icon={FlaskConical} label="Enabled" value={stats.enabled} />
           </div>
         </div>
@@ -124,18 +159,22 @@ export default function IntegrationsPage() {
           {integrations.map((integration, i) => (
             <IntegrationCard
               key={integration.name}
-              name={integration.name}
-              displayName={integration.display_name}
-              status={integration.status}
-              enabled={integration.enabled}
-              mockMode={integration.mock_mode}
+              integration={integration}
               index={i}
+              onConnect={() => handleConnect(integration)}
+              onDisconnect={() => handleDisconnect(integration.name)}
               onToggle={() => handleToggle(integration.name)}
               onTest={() => handleTest(integration.name)}
             />
           ))}
         </div>
       )}
+
+      <ConnectIntegrationModal
+        integration={connectTarget}
+        onClose={() => setConnectTarget(null)}
+        onConnected={handleConnected}
+      />
 
       {testResult && (
         <IntegrationTestModal

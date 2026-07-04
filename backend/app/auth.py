@@ -52,23 +52,9 @@ def _unauthorized(detail: str) -> HTTPException:
     )
 
 
-async def require_auth(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
-) -> dict | None:
-    """FastAPI dependency: require a valid Clerk session token.
-
-    Returns the decoded JWT claims (or ``None`` when auth is disabled) so
-    handlers may read ``sub`` etc. Raises 401 on any verification failure.
-    """
-    if not settings.auth_enabled:
-        return None
-
-    if credentials is None or not credentials.credentials:
-        raise _unauthorized("Missing bearer token.")
-
-    token = credentials.credentials
+def _verify_token(token: str) -> dict:
+    """Verify a Clerk session JWT and return its claims, or raise 401."""
     issuer = settings.clerk_issuer.rstrip("/")
-
     try:
         signing_key = _get_jwks_client().get_signing_key_from_jwt(token)
         claims = jwt.decode(
@@ -99,3 +85,34 @@ async def require_auth(
             raise _unauthorized("Token not authorized for this application.")
 
     return claims
+
+
+async def require_auth(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> dict | None:
+    """Dependency for state-changing routes: a valid token is mandatory.
+
+    Returns decoded claims (or ``None`` when auth is disabled). Raises 401 if
+    the token is missing or invalid.
+    """
+    if not settings.auth_enabled:
+        return None
+    if credentials is None or not credentials.credentials:
+        raise _unauthorized("Missing bearer token.")
+    return _verify_token(credentials.credentials)
+
+
+async def optional_auth(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> dict | None:
+    """Dependency for per-user reads: identify the caller if a token is present.
+
+    Returns claims when a valid token is supplied, ``None`` when none is (the
+    request is served from the shared/public partition). A *present but invalid*
+    token is still rejected with 401.
+    """
+    if not settings.auth_enabled:
+        return None
+    if credentials is None or not credentials.credentials:
+        return None
+    return _verify_token(credentials.credentials)

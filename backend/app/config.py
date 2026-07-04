@@ -39,6 +39,12 @@ class Settings(BaseSettings):
     # typically your frontend origins. Empty disables the azp check.
     clerk_authorized_parties: str = "http://localhost:3000"
 
+    # Fernet key (urlsafe base64, 32 bytes) used to encrypt stored integration
+    # credentials at rest. Generate with:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # If empty, a deterministic dev key is derived (NOT for production).
+    credential_encryption_key: str = ""
+
     # --- CORS ---
     # Comma-separated list of exact browser origins allowed to call the API
     # directly. Never use "*" here — the frontend reaches the backend via its

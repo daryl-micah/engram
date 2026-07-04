@@ -12,8 +12,9 @@ MAX_REPOS = 5
 
 
 class GitHubIntegration(BaseIntegration):
-    def __init__(self):
-        self.token = settings.github_token
+    def __init__(self, creds: dict[str, str] | None = None):
+        super().__init__(creds)
+        self.token = self._cred("token", settings.github_token)
 
     async def fetch(self) -> list[EngramNode]:
         try:
