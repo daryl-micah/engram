@@ -5,6 +5,8 @@ import ForceGraph from "@/components/ForceGraph"
 import AskBar from "@/components/AskBar"
 import NodePanel from "@/components/NodePanel"
 import TimelineSlider from "@/components/TimelineSlider"
+import Toast from "@/components/Toast"
+import Legend from "@/components/Legend"
 import { fetchGraph, queryMemories, triggerIngest, triggerSurface } from "@/lib/api"
 import type { EngramNode, GraphData, QueryResult } from "@/lib/api"
 
@@ -16,12 +18,18 @@ export default function Home() {
   const [queryLoading, setQueryLoading] = useState(false)
   const [timeline, setTimeline] = useState(100)
   const [ingesting, setIngesting] = useState(false)
+  const [graphLoading, setGraphLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const loadGraph = useCallback(async () => {
+    setGraphLoading(true)
     try {
       const data = await fetchGraph()
       setAllGraphData(data)
-    } catch { }
+    } catch {
+      setError("Failed to load graph data")
+    }
+    setGraphLoading(false)
   }, [])
 
   useEffect(() => { loadGraph() }, [loadGraph])
@@ -64,20 +72,28 @@ export default function Home() {
   const handleAsk = async (question: string) => {
     setQueryLoading(true)
     setQueryResult(null)
+    setHighlightIds(new Set())
+    setSelectedNode(null)
     try {
       const result = await queryMemories(question)
       setQueryResult(result)
       setHighlightIds(new Set(result.source_nodes.map((n) => n.id)))
-    } catch { }
+    } catch {
+      setError("Query failed. Please try again.")
+    }
     setQueryLoading(false)
   }
 
   const handleIngest = async () => {
     setIngesting(true)
-    await triggerIngest()
-    await triggerSurface()
-    await loadGraph()
-    setTimeline(timelineMax)
+    try {
+      await triggerIngest()
+      await triggerSurface()
+      await loadGraph()
+      setTimeline(timelineMax)
+    } catch {
+      setError("Harvest failed. Check backend connection.")
+    }
     setIngesting(false)
   }
 
@@ -99,12 +115,19 @@ export default function Home() {
 
       <main className="flex-1 flex overflow-hidden">
         <div className="flex-1 relative">
-          <ForceGraph
-            nodes={filteredGraph.nodes}
-            edges={filteredGraph.edges}
-            highlightIds={highlightIds}
-            onNodeClick={setSelectedNode}
-          />
+          {graphLoading ? (
+            <div className="flex items-center justify-center h-full">
+              <div className="w-8 h-8 border-2 border-[#2a2d3a] border-t-[#6c63ff] rounded-full animate-spin" />
+            </div>
+          ) : (
+            <ForceGraph
+              nodes={filteredGraph.nodes}
+              edges={filteredGraph.edges}
+              highlightIds={highlightIds}
+              onNodeClick={(node) => { setSelectedNode(node); setQueryResult(null) }}
+            />
+          )}
+          <Legend />
           {queryResult && (
             <div className="absolute bottom-4 left-4 right-4 bg-[#1a1d27] border border-[#2a2d3a] rounded-lg p-4 max-w-lg">
               <p className="text-sm text-[#8b949e] mb-1">Answer</p>
@@ -112,7 +135,7 @@ export default function Home() {
             </div>
           )}
         </div>
-        <NodePanel node={selectedNode} onClose={() => { setSelectedNode(null); setHighlightIds(new Set()) }} />
+        <NodePanel node={selectedNode} onClose={() => { setSelectedNode(null); setHighlightIds(new Set()); setQueryResult(null) }} />
       </main>
 
       <TimelineSlider
@@ -122,6 +145,8 @@ export default function Home() {
         onChange={setTimeline}
         earliestDate={earliestDate}
       />
+
+      {error && <Toast message={error} onDismiss={() => setError(null)} />}
     </div>
   )
 }

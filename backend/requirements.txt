@@ -10,3 +10,4 @@ cognee>=0.1.0
 PyGithub==2.4.0
 slack-sdk==3.33.0
 notion-client==2.2.1
+python-gitlab==4.0.0

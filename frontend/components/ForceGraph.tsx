@@ -71,6 +71,10 @@ export default function ForceGraph({ nodes, edges, highlightIds, onNodeClick }: 
       .on("mouseover", function (event: any, d: any) {
         d3.select(this).attr("stroke", "#6c63ff").attr("stroke-width", 3).attr("opacity", 1)
         setTooltip({ x: event.offsetX, y: event.offsetY - 10, text: d.relationship })
+        node
+          .filter((n: any) => n.id === (d.source.id || d.source) || n.id === (d.target.id || d.target))
+          .attr("stroke", "#6c63ff")
+          .attr("stroke-width", 3)
       })
       .on("mousemove", function (event: any) {
         setTooltip(prev => prev ? { ...prev, x: event.offsetX, y: event.offsetY - 10 } : null)
@@ -78,6 +82,9 @@ export default function ForceGraph({ nodes, edges, highlightIds, onNodeClick }: 
       .on("mouseout", function () {
         d3.select(this).attr("stroke", "#2a2d3a").attr("stroke-width", 1.5).attr("opacity", 0.6)
         setTooltip(null)
+        node
+          .attr("stroke", (d: any) => (highlightIds.has(d.id) ? "#fff" : "transparent"))
+          .attr("stroke-width", 3)
       })
 
     const node = svg

@@ -6,6 +6,9 @@ from app.config import settings
 from app.integrations.github import GitHubIntegration
 from app.integrations.slack import SlackIntegration
 from app.integrations.notion import NotionIntegration
+from app.integrations.discord import DiscordIntegration
+from app.integrations.gitlab import GitLabIntegration
+from app.integrations.sentry import SentryIntegration
 from app.models.nodes import EngramNode, NodeType
 from app.services.cognee_client import CogneeClient
 
@@ -27,6 +30,12 @@ class HarvestAgent(BaseAgent):
                 self.integrations.append(SlackIntegration())
             if settings.notion_token:
                 self.integrations.append(NotionIntegration())
+            if settings.discord_token:
+                self.integrations.append(DiscordIntegration())
+            if settings.gitlab_token:
+                self.integrations.append(GitLabIntegration())
+            if settings.sentry_token:
+                self.integrations.append(SentryIntegration())
 
     async def run(self) -> list[EngramNode]:
         if self.mock_mode:
@@ -142,7 +151,7 @@ class HarvestAgent(BaseAgent):
             nodes = []
 
             for issue in repo.get_issues(state="all", sort="created", direction="desc")[:limit]:
-                node_type = NodeType.bug if any(l.name.lower() == "bug" for l in issue.labels) \
+                node_type = NodeType.bug if any(lb.name.lower() == "bug" for lb in issue.labels) \
                     else NodeType.feature
                 nodes.append(EngramNode(
                     type=node_type,
@@ -152,7 +161,7 @@ class HarvestAgent(BaseAgent):
                     source_url=issue.html_url,
                     content={"repo": repo_full_name, "state": issue.state, "number": issue.number},
                     created_at=issue.created_at,
-                    tags=[l.name for l in issue.labels] if issue.labels else [],
+                    tags=[lb.name for lb in issue.labels] if issue.labels else [],
                 ))
 
             for pr in repo.get_pulls(state="all", sort="created", direction="desc")[:limit]:
@@ -166,7 +175,7 @@ class HarvestAgent(BaseAgent):
                     source_url=pr.html_url,
                     content={"repo": repo_full_name, "state": pr.state, "number": pr.number, "author": pr.user.login if pr.user else ""},
                     created_at=pr.created_at,
-                    tags=[l.name for l in pr.labels] if pr.labels else [],
+                    tags=[lb.name for lb in pr.labels] if pr.labels else [],
                 ))
 
             for node in nodes:
