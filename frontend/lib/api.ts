@@ -27,6 +27,29 @@ export interface QueryResult {
   source_nodes: EngramNode[]
 }
 
+export interface IntegrationInfo {
+  name: string
+  display_name: string
+  status: "configured" | "missing" | "error"
+  enabled: boolean
+  mock_mode: boolean
+}
+
+export interface IntegrationsResponse {
+  integrations: IntegrationInfo[]
+}
+
+export interface IntegrationToggleResponse {
+  name: string
+  enabled: boolean
+}
+
+export interface IntegrationTestResponse {
+  name: string
+  success: boolean
+  message: string
+}
+
 // BFF API routes (Next.js API routes proxying to backend)
 const API = "/api"
 
@@ -55,5 +78,23 @@ export async function triggerIngest(): Promise<{ ingested: number }> {
 
 export async function triggerSurface(): Promise<Record<string, unknown>> {
   const res = await fetch(`${API}/surface`, { method: "POST" })
+  return res.json()
+}
+
+export async function getIntegrations(): Promise<IntegrationsResponse> {
+  const res = await fetch(`${API}/integrations`, { cache: 'no-store' })
+  if (!res.ok) throw new Error("failed to fetch integrations")
+  return res.json()
+}
+
+export async function toggleIntegration(name: string): Promise<IntegrationToggleResponse> {
+  const res = await fetch(`${API}/integrations/${name}/toggle`, { method: "POST" })
+  if (!res.ok) throw new Error("failed to toggle integration")
+  return res.json()
+}
+
+export async function testIntegration(name: string): Promise<IntegrationTestResponse> {
+  const res = await fetch(`${API}/integrations/${name}/test`, { method: "POST" })
+  if (!res.ok) throw new Error("failed to test integration")
   return res.json()
 }
