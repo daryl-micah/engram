@@ -53,9 +53,15 @@ Notion Integration  ─┘         │
 - [x] TimelineSlider component (range input)
 - [x] API client (fetchGraph, queryMemories, triggerIngest, triggerSurface)
 - [x] Main page layout (header + graph + panel + timeline)
+- [x] Timeline slider filters graph by `created_at` (cuts off older nodes + prunes edges)
+- [x] Edge hover tooltip showing relationship text
+- [x] Real Cognee API calls wired alongside in-memory fallback
+- [x] Pre-seed from real open-source repo via `POST /api/seed?repo=org/repo`
 
 ### Commits
 ```
+d935927 feat(frontend): wire timeline slider to filter graph by created_at
+c86fb74 chore(root): add PLAN.md as master doc and add AGENTS.md to gitignore
 c19b4e9 feat(frontend): wire main page layout with API client and memory graph interactions
 a987f84 feat(frontend): add D3 force graph, AskBar, NodePanel, and TimelineSlider components
 cf8ab40 feat(frontend): scaffold Next.js app with Tailwind and dark theme
@@ -72,11 +78,11 @@ a15183e feat(backend): implement CogneeClient with in-memory fallback and all 4 
 
 ## Remaining
 
-### Priority 1 — Demo-critical
-- [ ] Timeline slider actually filters graph nodes by `created_at`
-- [ ] Edge hover tooltip showing relationship text (*"this fix resolved this bug"*)
-- [ ] Wire real Cognee + Postgres (replace in-memory fallback with `cognee.init()`)
-- [ ] Pre-seed from real open-source repo (option to bootstrap from eg. Next.js git log)
+### Priority 1 — Demo-critical ✅
+- [x] Timeline slider actually filters graph nodes by `created_at`
+- [x] Edge hover tooltip showing relationship text (*"this fix resolved this bug"*)
+- [x] Wire real Cognee + Postgres (cognee.add / cognee.search alongside in-memory fallback)
+- [x] Pre-seed from real open-source repo (`POST /api/seed?repo=org/repo&limit=20`)
 
 ### Priority 2 — UX complete
 - [ ] Loading/error states (spinners, skeletons, error toasts)
