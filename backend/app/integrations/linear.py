@@ -88,7 +88,7 @@ class LinearIntegration(BaseIntegration):
                             completed = issue.get("completedAt")
 
                             node_type = NodeType.feature
-                            if any(kw in [l.lower() for l in labels] for kw in ["bug", "bug"]):
+                            if "bug" in [lb.lower() for lb in labels]:
                                 node_type = NodeType.bug
                             if state_type == "completed" and node_type == NodeType.bug:
                                 node_type = NodeType.fix

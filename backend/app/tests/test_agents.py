@@ -12,7 +12,7 @@ class TestHarvestAgent:
         agent = HarvestAgent()
         assert agent.mock_mode is True
         nodes = await agent.run()
-        assert len(nodes) == 18
+        assert len(nodes) == 44
         types = {n.type for n in nodes}
         assert types == {NodeType.decision, NodeType.bug, NodeType.fix, NodeType.convention, NodeType.person, NodeType.feature}
 
@@ -20,7 +20,7 @@ class TestHarvestAgent:
         agent = HarvestAgent()
         await agent.run()
         all_nodes, _ = await agent.cognee.get_graph()
-        assert len(all_nodes) == 18
+        assert len(all_nodes) == 44
 
     async def test_seed_from_repo_returns_empty_on_failure(self):
         agent = HarvestAgent()

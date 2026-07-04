@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     datadog_app_key: str = ""
     datadog_monitor_tags: str = ""
     google_docs_credentials_path: str = ""
+    google_docs_token_path: str = ""
     mock_mode: bool = True
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
