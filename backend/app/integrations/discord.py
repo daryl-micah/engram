@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 from collections import defaultdict
@@ -20,13 +21,14 @@ class DiscordIntegration(BaseIntegration):
     def _headers(self):
         return {"Authorization": f"Bot {self.token}"}
 
-    def _await_rate_limit(self, route_key: str):
+    async def _await_rate_limit(self, route_key: str):
         state = self._rate_limiter[route_key]
         if state["remaining"] == 0:
             wait = state["reset"] - time.time()
             if wait > 0:
                 logger.info(f"Discord rate limit: sleeping {wait:.1f}s for {route_key}")
-                time.sleep(wait)
+                # Non-blocking sleep so we don't freeze the event loop.
+                await asyncio.sleep(wait)
 
     def _update_rate_limit(self, route_key: str, resp: httpx.Response):
         state = self._rate_limiter[route_key]
@@ -52,7 +54,7 @@ class DiscordIntegration(BaseIntegration):
 
                 for guild in guilds:
                     guild_key = f"guild:{guild['id']}"
-                    self._await_rate_limit(guild_key)
+                    await self._await_rate_limit(guild_key)
                     channels_resp = await client.get(
                         f"{self.api_base}/guilds/{guild['id']}/channels",
                         headers=self._headers(),
@@ -66,7 +68,7 @@ class DiscordIntegration(BaseIntegration):
 
                     for channel in text_channels:
                         chan_key = f"chan:{channel['id']}"
-                        self._await_rate_limit(chan_key)
+                        await self._await_rate_limit(chan_key)
                         msgs_resp = await client.get(
                             f"{self.api_base}/channels/{channel['id']}/messages?limit=100",
                             headers=self._headers(),

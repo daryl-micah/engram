@@ -30,7 +30,7 @@ class NotionIntegration(BaseIntegration):
                     nodes.append(EngramNode(
                         type=node_type,
                         label=title or "Untitled",
-                        summary=f"Notion page in database '{db.get('title', [{}])[0].get('text', {}).get('content', 'unknown')}'",
+                        summary=f"Notion page in database '{(db.get('title') or [{}])[0].get('text', {}).get('content', 'unknown')}'",
                         source="notion",
                         source_url=page.get("url", ""),
                         content={"database": db.get("id", ""), "page_id": page["id"]},

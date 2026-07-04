@@ -7,14 +7,12 @@ logger = logging.getLogger(__name__)
 
 
 class SurfaceAgent(BaseAgent):
-    def __init__(self):
+    def __init__(self, cognee: CogneeClient | None = None):
         super().__init__()
-        self.cognee = CogneeClient()
+        self.cognee = cognee or CogneeClient()
 
     async def run(self, older_than_days: int = 30) -> dict:
         results = {}
-
-        all_nodes, _ = await self.cognee.get_graph()
 
         await self.cognee.merge_duplicates()
         results["merged"] = True
@@ -22,7 +20,9 @@ class SurfaceAgent(BaseAgent):
         stale_ids = await self.cognee.forget(older_than_days=older_than_days)
         results["forgotten"] = len(stale_ids)
 
-        nodes = all_nodes
+        # Fetch the surviving nodes *after* merge/forget so relatedness edges
+        # never point at nodes that were just removed.
+        nodes, _ = await self.cognee.get_graph()
         for i, a in enumerate(nodes):
             for b in nodes[i + 1:]:
                 score = self._relatedness(a, b)

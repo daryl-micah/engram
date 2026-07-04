@@ -8,9 +8,9 @@ logger = logging.getLogger(__name__)
 
 
 class QueryAgent(BaseAgent):
-    def __init__(self):
+    def __init__(self, cognee: CogneeClient | None = None):
         super().__init__()
-        self.cognee = CogneeClient()
+        self.cognee = cognee or CogneeClient()
 
     async def run(self, question: str) -> QueryResponse:
         nodes = await self.cognee.recall(query=question)

@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime, timedelta
+from uuid import uuid4
 
 from app.config import settings
 from app.models.nodes import EngramNode, EdgeDefinition
@@ -37,7 +38,9 @@ class CogneeClient:
         if not self._is_initialized:
             await self.initialize()
 
-        node_id = node.id or f"{node.type.value}-{len(self._nodes)}-{hash(node.label) % 10000}"
+        # UUID suffix: stable across restarts and never collides after
+        # forget/merge frees up counter values (unlike len()+hash()).
+        node_id = node.id or f"{node.type.value}-{uuid4().hex[:12]}"
         node.id = node_id
 
         if self._cognee_available:

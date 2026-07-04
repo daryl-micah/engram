@@ -21,47 +21,45 @@ logger = logging.getLogger(__name__)
 
 
 class HarvestAgent(BaseAgent):
-    def __init__(self):
+    def __init__(self, cognee: CogneeClient | None = None):
         super().__init__()
-        self.cognee = CogneeClient()
-        self.integrations = []
+        self.cognee = cognee or CogneeClient()
 
-        # Parse disabled integrations list
+    def _build_integrations(self) -> list:
+        """Build the active integration list from current settings.
+
+        Built fresh on each run so that runtime changes to
+        ``disabled_integrations`` (via the toggle endpoint) take effect.
+        """
         disabled = settings.disabled_integrations.split(",")
         disabled = [d.strip().lower() for d in disabled if d.strip()]
 
-        if self.mock_mode:
-            logger.info("MOCK mode: HarvestAgent will use seed data")
-        else:
-            if settings.github_token and "github" not in disabled:
-                self.integrations.append(GitHubIntegration())
-            if settings.slack_token and "slack" not in disabled:
-                self.integrations.append(SlackIntegration())
-            if settings.notion_token and "notion" not in disabled:
-                self.integrations.append(NotionIntegration())
-            if settings.discord_token and "discord" not in disabled:
-                self.integrations.append(DiscordIntegration())
-            if settings.gitlab_token and "gitlab" not in disabled:
-                self.integrations.append(GitLabIntegration())
-            if settings.sentry_token and "sentry" not in disabled:
-                self.integrations.append(SentryIntegration())
-            if settings.linear_api_key and "linear" not in disabled:
-                self.integrations.append(LinearIntegration())
-            if settings.jira_token and "jira" not in disabled:
-                self.integrations.append(JiraIntegration())
-            if settings.google_docs_credentials_path and "google_docs" not in disabled:
-                self.integrations.append(GoogleDocsIntegration())
-            if settings.datadog_api_key and "datadog" not in disabled:
-                self.integrations.append(DatadogIntegration())
-            if settings.confluence_token and "confluence" not in disabled:
-                self.integrations.append(ConfluenceIntegration())
+        candidates = [
+            ("github", settings.github_token, GitHubIntegration),
+            ("slack", settings.slack_token, SlackIntegration),
+            ("notion", settings.notion_token, NotionIntegration),
+            ("discord", settings.discord_token, DiscordIntegration),
+            ("gitlab", settings.gitlab_token, GitLabIntegration),
+            ("sentry", settings.sentry_token, SentryIntegration),
+            ("linear", settings.linear_api_key, LinearIntegration),
+            ("jira", settings.jira_token, JiraIntegration),
+            ("google_docs", settings.google_docs_credentials_path, GoogleDocsIntegration),
+            ("datadog", settings.datadog_api_key, DatadogIntegration),
+            ("confluence", settings.confluence_token, ConfluenceIntegration),
+        ]
+        return [
+            cls()
+            for name, token, cls in candidates
+            if token and name not in disabled
+        ]
 
     async def run(self) -> list[EngramNode]:
         if self.mock_mode:
+            logger.info("MOCK mode: HarvestAgent will use seed data")
             return await self._seed_mock_data()
 
         all_nodes = []
-        for integration in self.integrations:
+        for integration in self._build_integrations():
             try:
                 nodes = await integration.fetch()
                 for node in nodes:

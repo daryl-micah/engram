@@ -19,7 +19,7 @@ class EngramNode(BaseModel):
     label: str
     summary: str
     source: str
-    source_url: str
+    source_url: str = ""
     content: dict[str, Any] = {}
     created_at: datetime | None = None
     tags: list[str] = []
