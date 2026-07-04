@@ -7,6 +7,10 @@ from app.models.nodes import EngramNode, NodeType
 logger = logging.getLogger(__name__)
 
 
+# Number of most-recently-updated owner repos to pull from per fetch.
+MAX_REPOS = 5
+
+
 class GitHubIntegration(BaseIntegration):
     def __init__(self):
         self.token = settings.github_token
@@ -16,13 +20,18 @@ class GitHubIntegration(BaseIntegration):
             from github import Github
             g = Github(self.token)
             nodes = []
+            repos_scanned = 0
 
             for repo in g.get_user().get_repos(type="owner", sort="updated", direction="desc"):
                 if repo.fork:
                     continue
+                if repos_scanned >= MAX_REPOS:
+                    break
+                repos_scanned += 1
 
                 for issue in repo.get_issues(state="all", sort="updated", direction="desc")[:10]:
-                    node_type = NodeType.bug if "bug" in (issue.labels and [l.name for l in issue.labels]) else NodeType.feature
+                    label_names = [l.name.lower() for l in issue.labels] if issue.labels else []
+                    node_type = NodeType.bug if "bug" in label_names else NodeType.feature
                     nodes.append(EngramNode(
                         type=node_type,
                         label=issue.title,
@@ -44,9 +53,7 @@ class GitHubIntegration(BaseIntegration):
                         tags=[l.name for l in pr.labels] if pr.labels else [],
                     ))
 
-                break
-
-            logger.info(f"GitHub: fetched {len(nodes)} items from {repo.full_name}")
+            logger.info(f"GitHub: fetched {len(nodes)} items from {repos_scanned} repo(s)")
             return nodes
         except Exception as e:
             logger.error(f"GitHub integration failed: {e}")

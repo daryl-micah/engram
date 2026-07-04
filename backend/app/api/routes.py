@@ -11,6 +11,18 @@ from app.models.nodes import (
 )
 from app.services.cognee_client import CogneeClient
 from app.config import settings
+from app.integrations.base import BaseIntegration
+from app.integrations.github import GitHubIntegration
+from app.integrations.slack import SlackIntegration
+from app.integrations.notion import NotionIntegration
+from app.integrations.discord import DiscordIntegration
+from app.integrations.gitlab import GitLabIntegration
+from app.integrations.sentry import SentryIntegration
+from app.integrations.linear import LinearIntegration
+from app.integrations.jira import JiraIntegration
+from app.integrations.google_docs import GoogleDocsIntegration
+from app.integrations.datadog import DatadogIntegration
+from app.integrations.confluence import ConfluenceIntegration
 
 router = APIRouter()
 
@@ -77,6 +89,23 @@ INTEGRATION_CONFIGS = {
     "confluence": {"token_field": "confluence_token", "display_name": "Confluence"},
     "datadog": {"token_field": "datadog_api_key", "display_name": "Datadog"},
     "google_docs": {"token_field": "google_docs_credentials_path", "display_name": "Google Docs"},
+}
+
+# Explicit name -> class registry. Preferred over deriving a class name from the
+# slug via __import__/getattr, which silently breaks on casing (e.g. "github"
+# -> "GithubIntegration", but the real class is "GitHubIntegration").
+INTEGRATION_CLASSES: dict[str, type[BaseIntegration]] = {
+    "github": GitHubIntegration,
+    "slack": SlackIntegration,
+    "notion": NotionIntegration,
+    "discord": DiscordIntegration,
+    "gitlab": GitLabIntegration,
+    "sentry": SentryIntegration,
+    "linear": LinearIntegration,
+    "jira": JiraIntegration,
+    "confluence": ConfluenceIntegration,
+    "datadog": DatadogIntegration,
+    "google_docs": GoogleDocsIntegration,
 }
 
 
@@ -172,22 +201,24 @@ async def test_integration(name: str):
             message=f"Mock mode enabled - {config['display_name']} would be tested with real API"
         )
     
-    # In real mode, attempt to test the integration
+    # In real mode, actually probe the integration by running a fetch. This
+    # exercises the real API/token rather than only confirming the class can be
+    # instantiated (which would "succeed" even with an invalid token).
+    integration_class = INTEGRATION_CLASSES.get(name)
+    if integration_class is None:
+        return IntegrationTestResponse(
+            name=name,
+            success=False,
+            message=f"No integration implementation registered for {config['display_name']}"
+        )
+
     try:
-        # Import and instantiate the integration
-        module_name = f"app.integrations.{name}"
-        class_name = "".join(word.capitalize() for word in name.split("_")) + "Integration"
-        
-        module = __import__(module_name, fromlist=[class_name])
-        integration_class = getattr(module, class_name)
         integration = integration_class()
-        
-        # Attempt a simple test operation (this depends on integration implementation)
-        # For now, we'll just check if we can instantiate it
+        nodes = await integration.fetch()
         return IntegrationTestResponse(
             name=name,
             success=True,
-            message=f"Successfully connected to {config['display_name']}"
+            message=f"Connected to {config['display_name']} — fetched {len(nodes)} item(s)"
         )
     except Exception as e:
         return IntegrationTestResponse(
