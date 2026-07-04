@@ -21,7 +21,7 @@ export default function NodePanel({ node, onClose }: Props) {
   if (!node) return null
 
   return (
-    <div className="w-96 bg-[#1a1d27] border-l border-[#2a2d3a] p-5 overflow-y-auto">
+    <div className="w-full md:w-96 bg-[#1a1d27] border-l border-[#2a2d3a] p-5 overflow-y-auto">
       <div className="flex items-center justify-between mb-4">
         <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${BADGE_COLORS[node.type] || ""}`}>
           {node.type}

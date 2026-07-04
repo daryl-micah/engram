@@ -5,9 +5,16 @@ from app.api.routes import router
 
 app = FastAPI(title="Engram", version="0.1.0")
 
+from app.config import settings
+
+origins = ["*"] if settings.mock_mode else [
+    "http://localhost:3000",
+    "https://localhost:3000",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

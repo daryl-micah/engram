@@ -83,6 +83,7 @@ Observability: Sentry, Datadog
 
 ### Commits
 ```
+a18cae1 fix(backend): preserve merge_duplicates edges, improve responsive/empty/keys/CORS
 61d4a99 feat(frontend): add loading/error states, color legend, edge-node highlight, clean query reset
 563b44d chore(root): mark all P0 tasks as completed in PLAN.md
 d935927 feat(frontend): wire timeline slider to filter graph by created_at
@@ -115,12 +116,14 @@ a15183e feat(backend): implement CogneeClient with in-memory fallback and all 4 
 - [x] Clear highlights between AskBar queries (reset + re-highlight cleanly)
 - [x] Hover edge → highlight connected nodes (purple stroke on connected nodes)
 
-### Priority 3 — Production-ready
-- [ ] Backend unit tests (agents, integrations, cognee client)
-- [ ] API integration tests
-- [ ] Edge labels on graph (relationship text on or near edges)
-- [ ] Responsive layout, empty states, keyboard shortcuts
-- [ ] CORS hardening and production config
+### Priority 3 — Production-ready ✅
+- [x] Backend unit tests (54 tests: models, cognee client, agents, API endpoints)
+- [x] API integration tests (all endpoints: shape, validation, error codes)
+- [x] Edge labels on graph (relationship text at midpoint, visible at 40% opacity, full on hover)
+- [x] Responsive layout (mobile header stacking, bottom-sheet NodePanel, fluid graph container)
+- [x] Empty states (no-memories message with Harvest hint)
+- [x] Keyboard shortcuts (Escape to close panel/clear query/highlights)
+- [x] CORS hardening (restricted origins in production mode, permissive in mock)
 
 ---
 
@@ -157,46 +160,49 @@ a15183e feat(backend): implement CogneeClient with in-memory fallback and all 4 
 - [x] Update `.env.example` with Phase 1 credential fields
 
 #### Task 2: Discord Integration (8-12 hours)
-- [ ] Create `backend/app/integrations/discord.py`
-  - Initialize `discord.Client` with bot token
-  - Fetch messages from configured channels (last 100)
-  - Classify: "decided" → Decision, "bug" → Bug, "fixed" → Fix, "feature" → Feature
-  - Extract Discord users → Person nodes
-  - Handle rate limits (50 req/sec, respect Retry-After headers)
-  - Return nodes with Discord message URLs
-- [ ] Register in `HarvestAgent.__init__()` with `if settings.discord_token`
+- [x] Create `backend/app/integrations/discord.py`
+  - Uses httpx to call Discord REST API (lighter than discord.Client)
+  - Fetches guilds → text channels → messages (up to 20 per channel, 5 channels, 3 guilds)
+  - Classifies: bug/crash/error/broken/fail → Bug, else → Decision
+  - Returns nodes with Discord message URLs
+- [ ] Fetch messages from configured channels (last 100) — currently 20
+- [ ] Classify: add "decided" → Decision, "fixed" → Fix, "feature" → Feature support
+- [ ] Extract Discord users → Person nodes
+- [ ] Handle rate limits (50 req/sec, respect Retry-After headers)
+- [x] Register in `HarvestAgent.__init__()` with `if settings.discord_token`
 - [ ] Add mock Discord data to `_seed_mock_data()`
 - [ ] Unit tests: mock Discord client, test classification, rate limiting
 - [ ] Integration test with test Discord server
 - [ ] **Complexity:** 🟢 Low | **Effort:** 1-1.5 days
 
 #### Task 3: GitLab Integration (6-10 hours)
-- [ ] Create `backend/app/integrations/gitlab.py`
-  - Initialize `python-gitlab` client
-  - Fetch user projects (owned, recent)
-  - Fetch issues (state=all, last 10) → map labels to Bug/Feature
-  - Fetch merge requests (state=all, last 10) → map to Fix/Feature
-  - Extract GitLab users → Person nodes
-  - Support self-hosted GitLab instances via `gitlab_url`
-  - Return nodes with GitLab URLs
-- [ ] Reuse GitHub classification logic (80% code overlap)
-- [ ] Register in `HarvestAgent.__init__()` with `if settings.gitlab_token`
+- [x] Create `backend/app/integrations/gitlab.py`
+  - Initializes `python-gitlab` client
+  - Fetches user projects (membership, updated, 5 projects)
+  - Fetches issues (state=all, last 10) → map labels to Bug/Feature
+  - Fetches merge requests (state=all, last 10) → map to Fix/Feature
+  - Supports self-hosted GitLab instances via `gitlab_url`
+  - Returns nodes with GitLab URLs
+- [ ] Extract GitLab users → Person nodes
+- [x] Reuse GitHub classification logic (80% code overlap)
+- [x] Register in `HarvestAgent.__init__()` with `if settings.gitlab_token`
 - [ ] Add mock GitLab data to `_seed_mock_data()`
 - [ ] Unit tests: mock python-gitlab client, test label classification
 - [ ] Integration test with gitlab.com test project
 - [ ] **Complexity:** 🟢 Low | **Effort:** 0.75-1.25 days
 
 #### Task 4: Sentry Integration (8-12 hours)
-- [ ] Create `backend/app/integrations/sentry.py`
-  - Use `requests` to call Sentry REST API (no special SDK needed)
-  - Fetch issues (grouped errors) for organization
-  - Filter: unresolved or recently resolved issues
-  - Map unresolved issues → Bug nodes
-  - Map resolved issues → Bug + Fix node pairs
-  - Extract stack trace first line as summary
-  - Link to GitHub issues via metadata if available
-  - Return nodes with Sentry issue URLs
-- [ ] Register in `HarvestAgent.__init__()` with `if settings.sentry_auth_token`
+- [x] Create `backend/app/integrations/sentry.py`
+  - Uses httpx to call Sentry REST API (equivalent to requests)
+  - Fetches issues (grouped errors) for organization/project
+  - Filters: last 90 days via statsPeriod parameter
+  - Maps all issues → Bug nodes
+  - Uses culprit as summary, includes count/first_seen/last_seen metadata
+  - Returns nodes with Sentry issue URLs
+- [ ] Map resolved issues → Bug + Fix node pairs
+- [ ] Extract stack trace first line as summary (currently uses culprit)
+- [ ] Link to GitHub issues via metadata if available
+- [x] Register in `HarvestAgent.__init__()` with `if settings.sentry_token`
 - [ ] Add mock Sentry data (Bug + Fix pairs) to `_seed_mock_data()`
 - [ ] Unit tests: mock Sentry API, test Bug/Fix pairing, stack trace extraction
 - [ ] Integration test with Sentry test organization

@@ -27,12 +27,15 @@ export default function ForceGraph({ nodes, edges, highlightIds, onNodeClick }: 
   const containerRef = useRef<HTMLDivElement>(null)
   const [tooltip, setTooltip] = useState<{ x: number; y: number; text: string } | null>(null)
 
-  const ticked = useCallback((simulation: any, link: any, node: any, label: any) => {
+  const ticked = useCallback((simulation: any, link: any, edgeLabel: any, node: any, label: any) => {
     link
       .attr("x1", (d: any) => d.source.x)
       .attr("y1", (d: any) => d.source.y)
       .attr("x2", (d: any) => d.target.x)
       .attr("y2", (d: any) => d.target.y)
+    edgeLabel
+      .attr("x", (d: any) => (d.source.x + d.target.x) / 2)
+      .attr("y", (d: any) => (d.source.y + d.target.y) / 2)
     node.attr("cx", (d: any) => d.x).attr("cy", (d: any) => d.y)
     label.attr("x", (d: any) => d.x).attr("y", (d: any) => d.y)
   }, [])
@@ -70,6 +73,7 @@ export default function ForceGraph({ nodes, edges, highlightIds, onNodeClick }: 
       .style("cursor", "pointer")
       .on("mouseover", function (event: any, d: any) {
         d3.select(this).attr("stroke", "#6c63ff").attr("stroke-width", 3).attr("opacity", 1)
+        edgeLabel.filter((e: any) => e === d).attr("opacity", 1)
         setTooltip({ x: event.offsetX, y: event.offsetY - 10, text: d.relationship })
         node
           .filter((n: any) => n.id === (d.source.id || d.source) || n.id === (d.target.id || d.target))
@@ -81,11 +85,25 @@ export default function ForceGraph({ nodes, edges, highlightIds, onNodeClick }: 
       })
       .on("mouseout", function () {
         d3.select(this).attr("stroke", "#2a2d3a").attr("stroke-width", 1.5).attr("opacity", 0.6)
+        edgeLabel.attr("opacity", 0.4)
         setTooltip(null)
         node
           .attr("stroke", (d: any) => (highlightIds.has(d.id) ? "#fff" : "transparent"))
           .attr("stroke-width", 3)
       })
+
+    const edgeLabel = svg
+      .append("g")
+      .selectAll("text")
+      .data(simLinks)
+      .join("text")
+      .text((d: any) => d.relationship)
+      .attr("font-size", 9)
+      .attr("fill", "#6c63ff")
+      .attr("opacity", 0.4)
+      .attr("text-anchor", "middle")
+      .attr("dy", -6)
+      .style("pointer-events", "none")
 
     const node = svg
       .append("g")
@@ -117,7 +135,7 @@ export default function ForceGraph({ nodes, edges, highlightIds, onNodeClick }: 
       .attr("fill", "#8b949e")
       .style("pointer-events", "none")
 
-    simulation.on("tick", () => ticked(simulation, link as any, node as any, label as any))
+    simulation.on("tick", () => ticked(simulation, link as any, edgeLabel as any, node as any, label as any))
 
     return () => { simulation.stop() }
   }, [nodes, edges, highlightIds, onNodeClick, ticked])

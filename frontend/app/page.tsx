@@ -34,6 +34,18 @@ export default function Home() {
 
   useEffect(() => { loadGraph() }, [loadGraph])
 
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectedNode(null)
+        setHighlightIds(new Set())
+        setQueryResult(null)
+      }
+    }
+    window.addEventListener("keydown", handler)
+    return () => window.removeEventListener("keydown", handler)
+  }, [])
+
   const { timelineMin, timelineMax, earliestDate } = useMemo(() => {
     const timestamps = allGraphData.nodes
       .map(n => n.created_at ? new Date(n.created_at).getTime() : 0)
@@ -99,25 +111,39 @@ export default function Home() {
 
   return (
     <div className="h-screen flex flex-col bg-[#0f1117]">
-      <header className="flex items-center justify-between px-6 py-3 border-b border-[#2a2d3a]">
-        <h1 className="text-lg font-bold tracking-tight">
-          <span className="text-[#6c63ff]">E</span>ngram
-        </h1>
+      <header className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 px-4 sm:px-6 py-3 border-b border-[#2a2d3a]">
+        <div className="flex items-center justify-between">
+          <h1 className="text-lg font-bold tracking-tight shrink-0">
+            <span className="text-[#6c63ff]">E</span>ngram
+          </h1>
+          <button
+            onClick={handleIngest}
+            disabled={ingesting}
+            className="sm:hidden text-xs bg-[#1a1d27] border border-[#2a2d3a] hover:border-[#6c63ff] px-3 py-1.5 rounded transition-colors"
+          >
+            {ingesting ? "..." : "Harvest"}
+          </button>
+        </div>
         <AskBar onAsk={handleAsk} loading={queryLoading} />
         <button
           onClick={handleIngest}
           disabled={ingesting}
-          className="text-xs bg-[#1a1d27] border border-[#2a2d3a] hover:border-[#6c63ff] px-3 py-1.5 rounded transition-colors"
+          className="hidden sm:inline-block text-xs bg-[#1a1d27] border border-[#2a2d3a] hover:border-[#6c63ff] px-3 py-1.5 rounded transition-colors shrink-0"
         >
           {ingesting ? "Ingesting..." : "Harvest"}
         </button>
       </header>
 
-      <main className="flex-1 flex overflow-hidden">
+      <main className="flex-1 flex overflow-hidden flex-col md:flex-row">
         <div className="flex-1 relative">
           {graphLoading ? (
             <div className="flex items-center justify-center h-full">
               <div className="w-8 h-8 border-2 border-[#2a2d3a] border-t-[#6c63ff] rounded-full animate-spin" />
+            </div>
+          ) : filteredGraph.nodes.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full text-[#8b949e]">
+              <p className="text-lg font-medium mb-1">No memories yet</p>
+              <p className="text-sm">Click <span className="text-[#6c63ff]">Harvest</span> to seed the graph</p>
             </div>
           ) : (
             <ForceGraph
@@ -135,7 +161,16 @@ export default function Home() {
             </div>
           )}
         </div>
-        <NodePanel node={selectedNode} onClose={() => { setSelectedNode(null); setHighlightIds(new Set()); setQueryResult(null) }} />
+        <div className="hidden md:block">
+          <NodePanel node={selectedNode} onClose={() => { setSelectedNode(null); setHighlightIds(new Set()); setQueryResult(null) }} />
+        </div>
+        {selectedNode && (
+          <div className="md:hidden fixed inset-0 z-50 bg-black/50" onClick={() => { setSelectedNode(null); setHighlightIds(new Set()); setQueryResult(null) }}>
+            <div className="absolute bottom-0 w-full max-h-[60vh] overflow-y-auto rounded-t-xl" onClick={(e) => e.stopPropagation()}>
+              <NodePanel node={selectedNode} onClose={() => { setSelectedNode(null); setHighlightIds(new Set()); setQueryResult(null) }} />
+            </div>
+          </div>
+        )}
       </main>
 
       <TimelineSlider

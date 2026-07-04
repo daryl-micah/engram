@@ -108,24 +108,25 @@ class CogneeClient:
         return list(self._nodes.values()), list(self._edges)
 
     async def merge_duplicates(self, threshold: float = 0.8):
-        seen: dict[str, list[str]] = {}
+        seen: dict[str, str] = {}
         to_remove: set[str] = set()
+        merge_edges: list[EdgeDefinition] = []
 
         for nid, node in self._nodes.items():
             key = f"{node.type.value}:{node.label.lower()}"
             if key in seen:
                 to_remove.add(nid)
-                original_id = seen[key][0]
-                self._edges.append(EdgeDefinition(
-                    source_id=nid, target_id=original_id,
+                merge_edges.append(EdgeDefinition(
+                    source_id=nid, target_id=seen[key],
                     relationship="duplicate_of", weight=threshold,
                 ))
             else:
-                seen[key] = [nid]
+                seen[key] = nid
 
         for nid in to_remove:
             del self._nodes[nid]
         self._edges = [e for e in self._edges if e.source_id not in to_remove and e.target_id not in to_remove]
+        self._edges.extend(merge_edges)
 
         if to_remove:
             logger.info(f"merged {len(to_remove)} duplicate nodes")

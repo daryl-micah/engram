@@ -11,7 +11,7 @@ const ITEMS: { type: string; color: string; label: string }[] = [
 
 export default function Legend() {
   return (
-    <div className="absolute bottom-20 left-4 bg-[#1a1d27]/90 border border-[#2a2d3a] rounded-lg p-3 text-xs space-y-1.5 z-10">
+    <div className="absolute bottom-4 left-4 bg-[#1a1d27]/90 border border-[#2a2d3a] rounded-lg p-3 text-xs space-y-1.5 z-10">
       {ITEMS.map((item) => (
         <div key={item.type} className="flex items-center gap-2">
           <span
