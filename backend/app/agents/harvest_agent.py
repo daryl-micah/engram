@@ -9,6 +9,8 @@ from app.integrations.notion import NotionIntegration
 from app.integrations.discord import DiscordIntegration
 from app.integrations.gitlab import GitLabIntegration
 from app.integrations.sentry import SentryIntegration
+from app.integrations.linear import LinearIntegration
+from app.integrations.jira import JiraIntegration
 from app.models.nodes import EngramNode, NodeType
 from app.services.cognee_client import CogneeClient
 
@@ -36,6 +38,10 @@ class HarvestAgent(BaseAgent):
                 self.integrations.append(GitLabIntegration())
             if settings.sentry_token:
                 self.integrations.append(SentryIntegration())
+            if settings.linear_api_key:
+                self.integrations.append(LinearIntegration())
+            if settings.jira_token:
+                self.integrations.append(JiraIntegration())
 
     async def run(self) -> list[EngramNode]:
         if self.mock_mode:
@@ -134,6 +140,120 @@ class HarvestAgent(BaseAgent):
                 content={"pr": "#210", "author": "alice"},
                 created_at=now,
                 tags=["crdt", "collaboration"],
+            ),
+            # Discord mock nodes
+            EngramNode(
+                type=NodeType.decision,
+                label="Decided to adopt Kubernetes for staging env",
+                summary="We agreed to move staging to K8s to match production",
+                source="discord",
+                source_url="https://discord.com/channels/guild-a/chan-a/msg1",
+                content={"guild": "Engineering", "channel": "infra", "author": "bob"},
+                created_at=now,
+                tags=["Engineering", "infra", "kubernetes"],
+            ),
+            EngramNode(
+                type=NodeType.bug,
+                label="Error on checkout flow — 500 on payment processing",
+                summary="Users getting 500 errors in prod on the payment gateway",
+                source="discord",
+                source_url="https://discord.com/channels/guild-a/chan-b/msg2",
+                content={"guild": "Engineering", "channel": "alerts", "author": "carol"},
+                created_at=now,
+                tags=["Engineering", "alerts", "bug"],
+            ),
+            EngramNode(
+                type=NodeType.person,
+                label="bob",
+                summary="Discord user in Engineering",
+                source="discord",
+                source_url="https://discord.com/users/user-bob",
+                content={"guild": "Engineering", "author_id": "user-bob"},
+                created_at=now,
+                tags=["Engineering", "discord-user"],
+            ),
+            EngramNode(
+                type=NodeType.person,
+                label="carol",
+                summary="Discord user in Engineering",
+                source="discord",
+                source_url="https://discord.com/users/user-carol",
+                content={"guild": "Engineering", "author_id": "user-carol"},
+                created_at=now,
+                tags=["Engineering", "discord-user"],
+            ),
+            # GitLab mock nodes
+            EngramNode(
+                type=NodeType.bug,
+                label="GitLab: Pipeline stuck on 'pending' for ARM runners",
+                summary="GitLab CI jobs for ARM architecture never start",
+                source="gitlab",
+                source_url="https://gitlab.com/org/repo/-/issues/42",
+                content={"project": "org/repo", "state": "opened", "number": 42},
+                created_at=now,
+                tags=["ci", "arm"],
+            ),
+            EngramNode(
+                type=NodeType.feature,
+                label="GitLab: Add OpenTelemetry tracing to API middleware",
+                summary="Distributed tracing support for the API layer",
+                source="gitlab",
+                source_url="https://gitlab.com/org/repo/-/merge_requests/99",
+                content={"project": "org/repo", "state": "merged", "number": 99, "author": "dave"},
+                created_at=now,
+                tags=["observability", "opentelemetry"],
+            ),
+            EngramNode(
+                type=NodeType.person,
+                label="dave",
+                summary="GitLab MR author on org/repo",
+                source="gitlab",
+                source_url="https://gitlab.com/dave",
+                content={"project": "org/repo"},
+                created_at=now,
+                tags=["org/repo", "gitlab-user"],
+            ),
+            # Sentry mock nodes
+            EngramNode(
+                type=NodeType.bug,
+                label="Sentry: TypeError: Cannot read property 'length' of undefined",
+                summary="TypeError in user profiles — 1500 occurrences | last seen: 2026-07-04",
+                source="sentry",
+                source_url="https://sentry.io/organizations/engram/issues/1/",
+                content={
+                    "issue_id": "1", "level": "error", "count": 1500,
+                    "project": "web-app", "org": "engram", "status": "resolved",
+                    "is_resolved": True,
+                },
+                created_at=now,
+                tags=["error", "web-app", "sentry"],
+            ),
+            EngramNode(
+                type=NodeType.fix,
+                label="Fix: TypeError: Cannot read property 'length' of undefined",
+                summary="Resolved in Sentry — 1500 occurrences | last seen: 2026-07-04",
+                source="sentry",
+                source_url="https://sentry.io/organizations/engram/issues/1/",
+                content={
+                    "issue_id": "1", "project": "web-app", "org": "engram",
+                    "resolved_issue": "TypeError: Cannot read property 'length' of undefined",
+                },
+                created_at=now,
+                tags=["resolved", "web-app", "sentry"],
+            ),
+            EngramNode(
+                type=NodeType.bug,
+                label="Sentry: ValueError: invalid literal for int()",
+                summary="ValueError in order processing — 823 occurrences | last seen: 2026-07-03",
+                source="sentry",
+                source_url="https://sentry.io/organizations/engram/issues/2/",
+                content={
+                    "issue_id": "2", "level": "fatal", "count": 823,
+                    "project": "web-app", "org": "engram", "status": "unresolved",
+                    "is_resolved": False,
+                },
+                created_at=now,
+                tags=["fatal", "web-app", "sentry"],
             ),
         ]
 

@@ -12,6 +12,17 @@ class Settings(BaseSettings):
     sentry_token: str = ""
     sentry_org: str = ""
     sentry_project: str = ""
+    linear_api_key: str = ""
+    jira_url: str = ""
+    jira_email: str = ""
+    jira_token: str = ""
+    confluence_token: str = ""
+    confluence_url: str = ""
+    confluence_space_keys: str = ""
+    datadog_api_key: str = ""
+    datadog_app_key: str = ""
+    datadog_monitor_tags: str = ""
+    google_docs_credentials_path: str = ""
     mock_mode: bool = True
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}

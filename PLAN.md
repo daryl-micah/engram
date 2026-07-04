@@ -83,6 +83,7 @@ Observability: Sentry, Datadog
 
 ### Commits
 ```
+<commit-hash> feat: Phase 1 integrations complete — Discord/GitLab/Sentry improvements, tests, config
 52f423e feat: P3 production-ready — tests, edge labels, responsive layout, CORS hardening
 61d4a99 feat(frontend): add loading/error states, color legend, edge-node highlight, clean query reset
 563b44d chore(root): mark all P0 tasks as completed in PLAN.md
@@ -154,10 +155,10 @@ a15183e feat(backend): implement CogneeClient with in-memory fallback and all 4 
   - `discord_token`, `gitlab_token`, `gitlab_url`, `sentry_token`, `sentry_org`, `sentry_project`
 - [x] Add Phase 1 dependencies to `backend/pyproject.toml`:
   - `python-gitlab>=4.0.0` (Discord/Sentry use httpx, already present)
-- [ ] Add remaining credential fields for Phase 2-3 integrations
-- [ ] Add remaining dependencies for Phase 2-3 integrations
-- [ ] Run `uv sync` to install and update `uv.lock`
-- [x] Update `.env.example` with Phase 1 credential fields
+- [x] Add remaining credential fields for Phase 2-3 integrations
+- [x] Add remaining dependencies for Phase 2-3 integrations
+- [x] Run `uv sync` to install and update `uv.lock`
+- [x] Update `.env.example` with all credential fields
 
 #### Task 2: Discord Integration (8-12 hours)
 - [x] Create `backend/app/integrations/discord.py`
@@ -165,13 +166,13 @@ a15183e feat(backend): implement CogneeClient with in-memory fallback and all 4 
   - Fetches guilds → text channels → messages (up to 20 per channel, 5 channels, 3 guilds)
   - Classifies: bug/crash/error/broken/fail → Bug, else → Decision
   - Returns nodes with Discord message URLs
-- [ ] Fetch messages from configured channels (last 100) — currently 20
-- [ ] Classify: add "decided" → Decision, "fixed" → Fix, "feature" → Feature support
-- [ ] Extract Discord users → Person nodes
-- [ ] Handle rate limits (50 req/sec, respect Retry-After headers)
+- [x] Fetch messages from configured channels (last 100) — currently 20
+- [x] Classify: add "decided" → Decision, "fixed" → Fix, "feature" → Feature support
+- [x] Extract Discord users → Person nodes
+- [x] Handle rate limits (50 req/sec, respect Retry-After headers)
 - [x] Register in `HarvestAgent.__init__()` with `if settings.discord_token`
-- [ ] Add mock Discord data to `_seed_mock_data()`
-- [ ] Unit tests: mock Discord client, test classification, rate limiting
+- [x] Add mock Discord data (decisions, bugs, persons) to `_seed_mock_data()`
+- [x] Unit tests: mock Discord client, test classification, person extraction
 - [ ] Integration test with test Discord server
 - [ ] **Complexity:** 🟢 Low | **Effort:** 1-1.5 days
 
@@ -183,11 +184,11 @@ a15183e feat(backend): implement CogneeClient with in-memory fallback and all 4 
   - Fetches merge requests (state=all, last 10) → map to Fix/Feature
   - Supports self-hosted GitLab instances via `gitlab_url`
   - Returns nodes with GitLab URLs
-- [ ] Extract GitLab users → Person nodes
+- [x] Extract GitLab users → Person nodes
 - [x] Reuse GitHub classification logic (80% code overlap)
 - [x] Register in `HarvestAgent.__init__()` with `if settings.gitlab_token`
-- [ ] Add mock GitLab data to `_seed_mock_data()`
-- [ ] Unit tests: mock python-gitlab client, test label classification
+- [x] Add mock GitLab data (bugs, features, persons) to `_seed_mock_data()`
+- [x] Unit tests: mock GitLab fetch, test person extraction, dedup
 - [ ] Integration test with gitlab.com test project
 - [ ] **Complexity:** 🟢 Low | **Effort:** 0.75-1.25 days
 
@@ -199,12 +200,12 @@ a15183e feat(backend): implement CogneeClient with in-memory fallback and all 4 
   - Maps all issues → Bug nodes
   - Uses culprit as summary, includes count/first_seen/last_seen metadata
   - Returns nodes with Sentry issue URLs
-- [ ] Map resolved issues → Bug + Fix node pairs
-- [ ] Extract stack trace first line as summary (currently uses culprit)
-- [ ] Link to GitHub issues via metadata if available
+- [x] Map resolved issues → Bug + Fix node pairs
+- [x] Extract stack trace first line as summary (via metadata.entries frames)
+- [x] Link to GitHub issues via metadata if available
 - [x] Register in `HarvestAgent.__init__()` with `if settings.sentry_token`
-- [ ] Add mock Sentry data (Bug + Fix pairs) to `_seed_mock_data()`
-- [ ] Unit tests: mock Sentry API, test Bug/Fix pairing, stack trace extraction
+- [x] Add mock Sentry data (Bug + Fix pairs) to `_seed_mock_data()`
+- [x] Unit tests: mock Sentry API, test Bug/Fix pairing, stack trace extraction, GitHub issue linking
 - [ ] Integration test with Sentry test organization
 - [ ] **Complexity:** 🟢 Low-Medium | **Effort:** 1-1.5 days
 

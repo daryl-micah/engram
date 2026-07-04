@@ -20,6 +20,7 @@ class GitLabIntegration(BaseIntegration):
             gl.auth()
 
             nodes = []
+            seen_users = {}
             projects = gl.projects.list(membership=True, sort="updated", order_by="updated_at", per_page=5)
 
             for project in projects:
@@ -32,9 +33,23 @@ class GitLabIntegration(BaseIntegration):
                             NodeType.bug if "bug" in [lb.lower() for lb in labels]
                             else NodeType.feature
                         )
+                        label = issue.title
+                        if issue.assignee:
+                            uname = issue.assignee["username"]
+                            if uname not in seen_users:
+                                seen_users[uname] = True
+                                nodes.append(EngramNode(
+                                    type=NodeType.person,
+                                    label=uname,
+                                    summary=f"GitLab assignee on {project.path_with_namespace}",
+                                    source="gitlab",
+                                    source_url=f"{self.url}/{uname}",
+                                    content={"project": project.path_with_namespace},
+                                    tags=[project.path_with_namespace, "gitlab-user"],
+                                ))
                         nodes.append(EngramNode(
                             type=node_type,
-                            label=issue.title,
+                            label=label,
                             summary=(issue.description or "")[:200],
                             source="gitlab",
                             source_url=issue.web_url,
@@ -51,6 +66,19 @@ class GitLabIntegration(BaseIntegration):
                         is_fix = "fix" in (mr.title or "").lower()
                         node_type = NodeType.fix if is_fix else NodeType.feature
                         labels = mr.labels or []
+                        if mr.author:
+                            uname = mr.author["username"]
+                            if uname not in seen_users:
+                                seen_users[uname] = True
+                                nodes.append(EngramNode(
+                                    type=NodeType.person,
+                                    label=uname,
+                                    summary=f"GitLab MR author on {project.path_with_namespace}",
+                                    source="gitlab",
+                                    source_url=f"{self.url}/{uname}",
+                                    content={"project": project.path_with_namespace},
+                                    tags=[project.path_with_namespace, "gitlab-user"],
+                                ))
                         nodes.append(EngramNode(
                             type=node_type,
                             label=mr.title,
