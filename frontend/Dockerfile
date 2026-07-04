@@ -1,9 +1,22 @@
 FROM node:20-alpine
 
-WORKDIR /app
-COPY package.json package-lock.json* ./
-RUN npm ci
-COPY . .
-RUN npm run build
+# Install pnpm
+RUN npm install -g pnpm
 
-CMD ["npm", "start"]
+WORKDIR /app
+
+# Copy dependency files
+COPY package.json pnpm-lock.yaml ./
+
+# Install dependencies
+RUN pnpm install --frozen-lockfile
+
+# Copy application code
+COPY . .
+
+# Build Next.js application
+RUN pnpm run build
+
+# Expose port and start
+EXPOSE 3000
+CMD ["pnpm", "start"]

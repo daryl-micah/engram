@@ -15,8 +15,15 @@ Notion Integration  ─┘         │
                         Surface Agent ──► improve() loops
                                │
                                ▼
-                        Query Agent ──► REST API ──► Frontend (Next.js + D3)
+                        Query Agent ──► FastAPI ──► Next.js BFF ──► Frontend (Next.js + D3)
 ```
+
+**Tech Stack:**
+- **Backend:** FastAPI + Python 3.12 + **uv** (pyproject.toml, uv.lock)
+- **Frontend:** Next.js 14 + React 18 + **pnpm** (pnpm-lock.yaml)
+- **BFF:** Next.js API Routes (proxies to FastAPI backend)
+- **Database:** PostgreSQL 16 + Cognee vector store
+- **Build:** Docker + docker-compose
 
 ### Node Types
 - 🟠 Decision
@@ -57,6 +64,7 @@ Notion Integration  ─┘         │
 - [x] Edge hover tooltip showing relationship text
 - [x] Real Cognee API calls wired alongside in-memory fallback
 - [x] Pre-seed from real open-source repo via `POST /api/seed?repo=org/repo`
+- [x] **Tech modernization: migrated to pnpm + uv, created Next.js BFF layer** (7/4/2026)
 
 ### Commits
 ```

@@ -27,16 +27,19 @@ export interface QueryResult {
   source_nodes: EngramNode[]
 }
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+// BFF API routes (Next.js API routes proxying to backend)
+const API = "/api"
 
 export async function fetchGraph(): Promise<GraphData> {
-  const res = await fetch(`${API}/api/graph`)
+  const res = await fetch(`${API}/graph`, {
+    cache: 'no-store',
+  })
   if (!res.ok) throw new Error("failed to fetch graph")
   return res.json()
 }
 
 export async function queryMemories(question: string): Promise<QueryResult> {
-  const res = await fetch(`${API}/api/query`, {
+  const res = await fetch(`${API}/query`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question }),
@@ -46,11 +49,11 @@ export async function queryMemories(question: string): Promise<QueryResult> {
 }
 
 export async function triggerIngest(): Promise<{ ingested: number }> {
-  const res = await fetch(`${API}/api/ingest`, { method: "POST" })
+  const res = await fetch(`${API}/ingest`, { method: "POST" })
   return res.json()
 }
 
 export async function triggerSurface(): Promise<Record<string, unknown>> {
-  const res = await fetch(`${API}/api/surface`, { method: "POST" })
+  const res = await fetch(`${API}/surface`, { method: "POST" })
   return res.json()
 }

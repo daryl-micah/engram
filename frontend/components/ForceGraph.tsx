@@ -11,6 +11,8 @@ interface Props {
   onNodeClick: (node: EngramNode) => void
 }
 
+type SimNode = EngramNode & d3.SimulationNodeDatum
+
 const COLORS: Record<string, string> = {
   Decision: "#ff8c00",
   Bug: "#e63946",
@@ -25,7 +27,7 @@ export default function ForceGraph({ nodes, edges, highlightIds, onNodeClick }: 
   const containerRef = useRef<HTMLDivElement>(null)
   const [tooltip, setTooltip] = useState<{ x: number; y: number; text: string } | null>(null)
 
-  const ticked = useCallback((simulation: d3.Simulation<d3.SimulationNodeDatum, undefined>, link: d3.Selection<SVGLineElement, d3.SimulationNodeDatum, SVGSVGElement, unknown>, node: d3.Selection<SVGCircleElement, d3.SimulationNodeDatum, SVGSVGElement, unknown>, label: d3.Selection<SVGTextElement, d3.SimulationNodeDatum, SVGSVGElement, unknown>) => {
+  const ticked = useCallback((simulation: any, link: any, node: any, label: any) => {
     link
       .attr("x1", (d: any) => d.source.x)
       .attr("y1", (d: any) => d.source.y)
@@ -45,13 +47,13 @@ export default function ForceGraph({ nodes, edges, highlightIds, onNodeClick }: 
 
     const nodeMap = new Map(nodes.map((n) => [n.id, n]))
 
-    const simNodes = nodes.map((n) => ({ ...n }))
+    const simNodes: SimNode[] = nodes.map((n) => ({ ...n }))
     const simLinks = edges
       .filter((e) => nodeMap.has(e.source_id) && nodeMap.has(e.target_id))
       .map((e) => ({ source: e.source_id, target: e.target_id, relationship: e.relationship }))
 
     const simulation = d3
-      .forceSimulation(simNodes)
+      .forceSimulation<SimNode>(simNodes)
       .force("link", d3.forceLink(simLinks).id((d: any) => d.id).distance(120))
       .force("charge", d3.forceManyBody().strength(-250))
       .force("center", d3.forceCenter(width / 2, height / 2))
@@ -89,10 +91,11 @@ export default function ForceGraph({ nodes, edges, highlightIds, onNodeClick }: 
       .attr("stroke-width", 3)
       .style("cursor", "pointer")
       .on("click", (_: any, d: any) => onNodeClick(d))
-      .call(d3.drag<SVGCircleElement, any>()
-        .on("start", (e, d) => { if (!e.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y })
-        .on("drag", (e, d) => { d.fx = e.x; d.fy = e.y })
-        .on("end", (e, d) => { if (!e.active) simulation.alphaTarget(0); d.fx = null; d.fy = null })
+      .call(
+        d3.drag<any, SimNode>()
+          .on("start", (e, d: any) => { if (!e.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y })
+          .on("drag", (e, d: any) => { d.fx = e.x; d.fy = e.y })
+          .on("end", (e, d: any) => { if (!e.active) simulation.alphaTarget(0); d.fx = null; d.fy = null })
       )
 
     const label = svg
