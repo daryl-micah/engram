@@ -73,11 +73,13 @@ export async function queryMemories(question: string): Promise<QueryResult> {
 
 export async function triggerIngest(): Promise<{ ingested: number }> {
   const res = await fetch(`${API}/ingest`, { method: "POST" })
+  if (!res.ok) throw new Error("ingest failed")
   return res.json()
 }
 
 export async function triggerSurface(): Promise<Record<string, unknown>> {
   const res = await fetch(`${API}/surface`, { method: "POST" })
+  if (!res.ok) throw new Error("surface failed")
   return res.json()
 }
 
