@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useMemo } from "react"
+import { motion } from "framer-motion"
 import ForceGraph from "@/components/ForceGraph"
 import AskBar from "@/components/AskBar"
 import NodePanel from "@/components/NodePanel"
@@ -110,32 +111,41 @@ export default function Home() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-[#0f1117]">
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, ease: "easeOut" }}
+      className="h-[calc(100vh-6rem)] flex flex-col bg-[#0f1117] rounded-lg border border-[#2a2d3a] overflow-hidden"
+    >
       <header className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 px-4 sm:px-6 py-3 border-b border-[#2a2d3a]">
         <div className="flex items-center justify-between">
           <h1 className="text-lg font-bold tracking-tight shrink-0">
             <span className="text-[#6c63ff]">E</span>ngram
           </h1>
-          <button
+          <motion.button
+            whileTap={{ scale: 0.95 }}
+            whileHover={{ scale: 1.02 }}
             onClick={handleIngest}
             disabled={ingesting}
             className="sm:hidden text-xs bg-[#1a1d27] border border-[#2a2d3a] hover:border-[#6c63ff] px-3 py-1.5 rounded transition-colors"
           >
             {ingesting ? "..." : "Harvest"}
-          </button>
+          </motion.button>
         </div>
         <AskBar onAsk={handleAsk} loading={queryLoading} />
-        <button
+        <motion.button
+          whileTap={{ scale: 0.95 }}
+          whileHover={{ scale: 1.02 }}
           onClick={handleIngest}
           disabled={ingesting}
           className="hidden sm:inline-block text-xs bg-[#1a1d27] border border-[#2a2d3a] hover:border-[#6c63ff] px-3 py-1.5 rounded transition-colors shrink-0"
         >
           {ingesting ? "Ingesting..." : "Harvest"}
-        </button>
+        </motion.button>
       </header>
 
-      <main className="flex-1 flex overflow-hidden flex-col md:flex-row">
-        <div className="flex-1 relative">
+      <main className="flex-1 flex overflow-hidden flex-col md:flex-row relative">
+        <div className="flex-1 relative overflow-hidden">
           {graphLoading ? (
             <div className="flex items-center justify-center h-full">
               <div className="w-8 h-8 border-2 border-[#2a2d3a] border-t-[#6c63ff] rounded-full animate-spin" />
@@ -155,7 +165,7 @@ export default function Home() {
           )}
           <Legend />
           {queryResult && (
-            <div className="absolute bottom-4 left-4 right-4 bg-[#1a1d27] border border-[#2a2d3a] rounded-lg p-4 max-w-lg">
+            <div className="absolute bottom-20 left-4 right-4 bg-[#1a1d27] border border-[#2a2d3a] rounded-lg p-4 max-w-lg">
               <p className="text-sm text-[#8b949e] mb-1">Answer</p>
               <p className="text-sm whitespace-pre-wrap">{queryResult.answer}</p>
             </div>
@@ -182,6 +192,6 @@ export default function Home() {
       />
 
       {error && <Toast message={error} onDismiss={() => setError(null)} />}
-    </div>
+    </motion.div>
   )
 }
