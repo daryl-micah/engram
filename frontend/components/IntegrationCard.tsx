@@ -2,12 +2,9 @@
 
 import { useState } from "react"
 import { motion } from "framer-motion"
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card"
-import { Switch } from "@/components/ui/switch"
-import { Button } from "@/components/ui/button"
+import { Play, Loader2 } from "lucide-react"
 import { StatusBadge } from "@/components/StatusBadge"
-import { getIntegrationIcon } from "@/lib/integrationIcons"
-import { Play } from "lucide-react"
+import { getIntegrationMeta } from "@/lib/integrationIcons"
 
 interface IntegrationCardProps {
   name: string
@@ -15,7 +12,8 @@ interface IntegrationCardProps {
   status: "configured" | "missing" | "error"
   enabled: boolean
   mockMode: boolean
-  onToggle: () => void
+  index?: number
+  onToggle: () => void | Promise<void>
   onTest: () => void
 }
 
@@ -25,11 +23,13 @@ export function IntegrationCard({
   status,
   enabled,
   mockMode,
+  index = 0,
   onToggle,
-  onTest
+  onTest,
 }: IntegrationCardProps) {
   const [isToggling, setIsToggling] = useState(false)
-  const Icon = getIntegrationIcon(name)
+  const [testing, setTesting] = useState(false)
+  const { icon: Icon, color } = getIntegrationMeta(name)
 
   const handleToggle = async () => {
     setIsToggling(true)
@@ -37,54 +37,80 @@ export function IntegrationCard({
     setIsToggling(false)
   }
 
+  const handleTest = async () => {
+    setTesting(true)
+    await onTest()
+    setTesting(false)
+  }
+
   const canToggle = !mockMode && status === "configured"
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
+      transition={{ duration: 0.4, delay: Math.min(index * 0.04, 0.4), ease: [0.22, 1, 0.36, 1] }}
+      whileHover={{ y: -3 }}
+      className="group relative overflow-hidden rounded-2xl glass p-5 transition-shadow duration-300 hover:shadow-glow"
     >
-      <Card className="relative overflow-hidden">
-        <CardHeader>
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-muted">
-                <Icon className="h-5 w-5" />
-              </div>
-              <div>
-                <CardTitle className="text-base">{displayName}</CardTitle>
-                <CardDescription className="text-sm">{name}</CardDescription>
-              </div>
-            </div>
-            <StatusBadge status={status} mockMode={mockMode} />
+      {/* hover glow following the accent color */}
+      <div
+        className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-40"
+        style={{ background: color }}
+      />
+
+      <div className="relative flex items-start justify-between">
+        <div className="flex items-center gap-3">
+          <div
+            className="grid h-11 w-11 place-items-center rounded-xl ring-1 ring-inset ring-white/10"
+            style={{ background: `linear-gradient(140deg, ${color}33, ${color}12)` }}
+          >
+            <Icon className="h-5 w-5" style={{ color }} />
           </div>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Switch
-                checked={enabled}
-                onCheckedChange={handleToggle}
-                disabled={!canToggle || isToggling}
-              />
-              <span className="text-sm text-muted-foreground">
-                {enabled ? "Enabled" : "Disabled"}
-              </span>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onTest}
-              disabled={status === "missing" || mockMode}
-              className="gap-2"
+          <div>
+            <h3 className="text-[15px] font-semibold leading-tight">{displayName}</h3>
+            <p className="text-xs text-muted-foreground">{name}</p>
+          </div>
+        </div>
+        <StatusBadge status={status} mockMode={mockMode} />
+      </div>
+
+      <div className="relative mt-6 flex items-center justify-between">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          onClick={canToggle && !isToggling ? handleToggle : undefined}
+          disabled={!canToggle || isToggling}
+          className={`flex items-center gap-2.5 ${canToggle ? "cursor-pointer" : "cursor-not-allowed"}`}
+        >
+          <span
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+              enabled ? "bg-gradient-to-r from-brand-violet to-brand-indigo" : "bg-white/10"
+            } ${!canToggle ? "opacity-50" : ""}`}
+          >
+            <motion.span
+              layout
+              transition={{ type: "spring", stiffness: 500, damping: 32 }}
+              className={`ml-0.5 grid h-4 w-4 place-items-center rounded-full bg-white shadow ${
+                enabled ? "translate-x-4" : "translate-x-0"
+              } transition-transform`}
             >
-              <Play className="h-3 w-3" />
-              Test
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+              {isToggling && <Loader2 className="h-2.5 w-2.5 animate-spin text-brand-violet" />}
+            </motion.span>
+          </span>
+          <span className="text-sm text-muted-foreground">{enabled ? "Enabled" : "Disabled"}</span>
+        </button>
+
+        <button
+          onClick={handleTest}
+          disabled={status === "missing" || mockMode || testing}
+          className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium transition-colors hover:border-brand-violet/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {testing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
+          Test
+        </button>
+      </div>
     </motion.div>
   )
 }

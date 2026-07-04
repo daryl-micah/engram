@@ -1,6 +1,3 @@
-import { Badge } from "@/components/ui/badge"
-import { cn } from "@/lib/utils"
-
 type Status = "configured" | "missing" | "error" | "mock"
 
 interface StatusBadgeProps {
@@ -8,43 +5,38 @@ interface StatusBadgeProps {
   mockMode?: boolean
 }
 
+const styles: Record<string, { className: string; label: string; dot: string }> = {
+  configured: {
+    className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
+    label: "Configured",
+    dot: "bg-emerald-400",
+  },
+  missing: {
+    className: "border-white/10 bg-white/[0.03] text-muted-foreground",
+    label: "Not set up",
+    dot: "bg-zinc-500",
+  },
+  error: {
+    className: "border-red-500/40 bg-red-500/10 text-red-300",
+    label: "Error",
+    dot: "bg-red-400",
+  },
+  mock: {
+    className: "border-brand-magenta/40 bg-brand-magenta/10 text-fuchsia-300",
+    label: "Mock mode",
+    dot: "bg-fuchsia-400",
+  },
+}
+
 export function StatusBadge({ status, mockMode = false }: StatusBadgeProps) {
-  // If mock mode, show purple mock badge
-  if (mockMode) {
-    return (
-      <Badge variant="outline" className={cn(
-        "border-purple-500/50 bg-purple-500/10 text-purple-400"
-      )}>
-        MOCK MODE
-      </Badge>
-    )
-  }
-
-  // Otherwise show status-based badge
-  const variants = {
-    configured: {
-      className: "border-green-500/50 bg-green-500/10 text-green-400",
-      label: "Configured"
-    },
-    missing: {
-      className: "border-gray-500/50 bg-gray-500/10 text-gray-400",
-      label: "Not Configured"
-    },
-    error: {
-      className: "border-red-500/50 bg-red-500/10 text-red-400",
-      label: "Error"
-    },
-    mock: {
-      className: "border-purple-500/50 bg-purple-500/10 text-purple-400",
-      label: "Mock"
-    }
-  }
-
-  const variant = variants[status]
+  const s = styles[mockMode ? "mock" : status]
 
   return (
-    <Badge variant="outline" className={cn(variant.className)}>
-      {variant.label}
-    </Badge>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${s.className}`}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
+      {s.label}
+    </span>
   )
 }
