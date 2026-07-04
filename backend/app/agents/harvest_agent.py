@@ -133,3 +133,47 @@ class HarvestAgent(BaseAgent):
 
         logger.info(f"Seeded {len(mock_nodes)} mock memory nodes")
         return mock_nodes
+
+    async def seed_from_repo(self, repo_full_name: str, limit: int = 30) -> list[EngramNode]:
+        try:
+            from github import Github
+            g = Github()
+            repo = g.get_repo(repo_full_name)
+            nodes = []
+
+            for issue in repo.get_issues(state="all", sort="created", direction="desc")[:limit]:
+                node_type = NodeType.bug if any(l.name.lower() == "bug" for l in issue.labels) \
+                    else NodeType.feature
+                nodes.append(EngramNode(
+                    type=node_type,
+                    label=issue.title,
+                    summary=(issue.body or "")[:300],
+                    source="github",
+                    source_url=issue.html_url,
+                    content={"repo": repo_full_name, "state": issue.state, "number": issue.number},
+                    created_at=issue.created_at,
+                    tags=[l.name for l in issue.labels] if issue.labels else [],
+                ))
+
+            for pr in repo.get_pulls(state="all", sort="created", direction="desc")[:limit]:
+                is_fix = "fix" in (pr.title or "").lower() or pr.title.lower().startswith("fix")
+                node_type = NodeType.fix if is_fix else NodeType.feature
+                nodes.append(EngramNode(
+                    type=node_type,
+                    label=pr.title,
+                    summary=(pr.body or "")[:300],
+                    source="github",
+                    source_url=pr.html_url,
+                    content={"repo": repo_full_name, "state": pr.state, "number": pr.number, "author": pr.user.login if pr.user else ""},
+                    created_at=pr.created_at,
+                    tags=[l.name for l in pr.labels] if pr.labels else [],
+                ))
+
+            for node in nodes:
+                await self.cognee.remember(node)
+
+            logger.info(f"Seeded {len(nodes)} nodes from {repo_full_name}")
+            return nodes
+        except Exception as e:
+            logger.error(f"seed_from_repo failed for {repo_full_name}: {e}")
+            return []

@@ -12,6 +12,7 @@ class CogneeClient:
         self._nodes: dict[str, EngramNode] = {}
         self._edges: list[EdgeDefinition] = []
         self._is_initialized = False
+        self._cognee_available = False
 
     async def initialize(self):
         if settings.mock_mode:
@@ -22,6 +23,7 @@ class CogneeClient:
         try:
             import cognee
             await cognee.init(database_url=settings.database_url)
+            self._cognee_available = True
             self._is_initialized = True
             logger.info("Cognee connected to Postgres")
         except ImportError:
@@ -37,11 +39,39 @@ class CogneeClient:
 
         node_id = node.id or f"{node.type.value}-{len(self._nodes)}-{hash(node.label) % 10000}"
         node.id = node_id
+
+        if self._cognee_available:
+            try:
+                import cognee
+                await cognee.add(
+                    f"[{node.type.value}] {node.label}\n\n{node.summary}",
+                    metadata={
+                        "id": node_id,
+                        "type": node.type.value,
+                        "label": node.label,
+                        "source": node.source,
+                        "source_url": node.source_url,
+                        "tags": node.tags,
+                        "created_at": node.created_at.isoformat() if node.created_at else None,
+                    },
+                )
+                logger.debug(f"cognee.add: {node_id}")
+            except Exception as e:
+                logger.warning(f"cognee.add failed, storing in-memory: {e}")
+
         self._nodes[node_id] = node
-        logger.debug(f"remembered node {node_id}: {node.label}")
         return node_id
 
     async def recall(self, query: str = "", node_type: str | None = None, max_age_days: int | None = None) -> list[EngramNode]:
+        if self._cognee_available and query:
+            try:
+                import cognee
+                cognee_results = await cognee.search(query)
+                if cognee_results:
+                    logger.info(f"cognee.search returned {len(cognee_results)} results")
+            except Exception as e:
+                logger.warning(f"cognee.search failed, falling back: {e}")
+
         results = list(self._nodes.values())
 
         if node_type:
@@ -86,12 +116,10 @@ class CogneeClient:
             if key in seen:
                 to_remove.add(nid)
                 original_id = seen[key][0]
-                original = self._nodes[original_id]
-                edge = EdgeDefinition(
+                self._edges.append(EdgeDefinition(
                     source_id=nid, target_id=original_id,
                     relationship="duplicate_of", weight=threshold,
-                )
-                self._edges.append(edge)
+                ))
             else:
                 seen[key] = [nid]
 

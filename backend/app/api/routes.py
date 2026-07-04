@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from app.agents.harvest_agent import HarvestAgent
 from app.agents.surface_agent import SurfaceAgent
@@ -45,3 +45,11 @@ async def memory_stats():
 async def forget(older_than_days: int = 30):
     stale = await cognee.forget(older_than_days=older_than_days)
     return {"forgotten": len(stale)}
+
+
+@router.post("/seed")
+async def seed(repo: str = Query(default="vercel/next.js"), limit: int = Query(default=20)):
+    nodes = await harvest.seed_from_repo(repo, limit=limit)
+    if not nodes:
+        raise HTTPException(status_code=502, detail=f"Failed to seed from {repo}")
+    return {"seeded": len(nodes), "repo": repo}

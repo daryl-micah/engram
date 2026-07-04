@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useCallback } from "react"
+import { useEffect, useRef, useCallback, useState } from "react"
 import * as d3 from "d3"
 import type { EngramNode, EdgeDef } from "@/lib/api"
 
@@ -23,6 +23,7 @@ const COLORS: Record<string, string> = {
 export default function ForceGraph({ nodes, edges, highlightIds, onNodeClick }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const [tooltip, setTooltip] = useState<{ x: number; y: number; text: string } | null>(null)
 
   const ticked = useCallback((simulation: d3.Simulation<d3.SimulationNodeDatum, undefined>, link: d3.Selection<SVGLineElement, d3.SimulationNodeDatum, SVGSVGElement, unknown>, node: d3.Selection<SVGCircleElement, d3.SimulationNodeDatum, SVGSVGElement, unknown>, label: d3.Selection<SVGTextElement, d3.SimulationNodeDatum, SVGSVGElement, unknown>) => {
     link
@@ -64,6 +65,18 @@ export default function ForceGraph({ nodes, edges, highlightIds, onNodeClick }: 
       .attr("stroke", "#2a2d3a")
       .attr("stroke-width", 1.5)
       .attr("opacity", 0.6)
+      .style("cursor", "pointer")
+      .on("mouseover", function (event: any, d: any) {
+        d3.select(this).attr("stroke", "#6c63ff").attr("stroke-width", 3).attr("opacity", 1)
+        setTooltip({ x: event.offsetX, y: event.offsetY - 10, text: d.relationship })
+      })
+      .on("mousemove", function (event: any) {
+        setTooltip(prev => prev ? { ...prev, x: event.offsetX, y: event.offsetY - 10 } : null)
+      })
+      .on("mouseout", function () {
+        d3.select(this).attr("stroke", "#2a2d3a").attr("stroke-width", 1.5).attr("opacity", 0.6)
+        setTooltip(null)
+      })
 
     const node = svg
       .append("g")
@@ -100,8 +113,16 @@ export default function ForceGraph({ nodes, edges, highlightIds, onNodeClick }: 
   }, [nodes, edges, highlightIds, onNodeClick, ticked])
 
   return (
-    <div ref={containerRef} className="w-full h-full">
+    <div ref={containerRef} className="w-full h-full relative">
       <svg ref={svgRef} className="w-full h-full" />
+      {tooltip && (
+        <div
+          className="absolute pointer-events-none bg-[#1a1d27] border border-[#6c63ff] text-xs text-[#e1e4e8] px-2 py-1 rounded shadow-lg whitespace-nowrap z-50"
+          style={{ left: tooltip.x, top: tooltip.y }}
+        >
+          {tooltip.text}
+        </div>
+      )}
     </div>
   )
 }

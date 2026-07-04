@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import ForceGraph from "@/components/ForceGraph"
 import AskBar from "@/components/AskBar"
 import NodePanel from "@/components/NodePanel"
@@ -9,22 +9,57 @@ import { fetchGraph, queryMemories, triggerIngest, triggerSurface } from "@/lib/
 import type { EngramNode, GraphData, QueryResult } from "@/lib/api"
 
 export default function Home() {
-  const [graph, setGraph] = useState<GraphData>({ nodes: [], edges: [] })
+  const [allGraphData, setAllGraphData] = useState<GraphData>({ nodes: [], edges: [] })
   const [selectedNode, setSelectedNode] = useState<EngramNode | null>(null)
   const [highlightIds, setHighlightIds] = useState<Set<string>>(new Set())
   const [queryResult, setQueryResult] = useState<QueryResult | null>(null)
   const [queryLoading, setQueryLoading] = useState(false)
-  const [timeline, setTimeline] = useState(1)
+  const [timeline, setTimeline] = useState(100)
   const [ingesting, setIngesting] = useState(false)
 
   const loadGraph = useCallback(async () => {
     try {
       const data = await fetchGraph()
-      setGraph(data)
+      setAllGraphData(data)
     } catch { }
   }, [])
 
   useEffect(() => { loadGraph() }, [loadGraph])
+
+  const { timelineMin, timelineMax, earliestDate } = useMemo(() => {
+    const timestamps = allGraphData.nodes
+      .map(n => n.created_at ? new Date(n.created_at).getTime() : 0)
+      .filter(t => t > 0)
+    if (timestamps.length === 0) return { timelineMin: 0, timelineMax: 0, earliestDate: "" }
+    const min = Math.min(...timestamps)
+    const max = Math.max(...timestamps)
+    return {
+      timelineMin: 0,
+      timelineMax: Math.max(1, Math.ceil((max - min) / (1000 * 60 * 60 * 24))),
+      earliestDate: new Date(min).toLocaleDateString(),
+    }
+  }, [allGraphData])
+
+  const filteredGraph = useMemo(() => {
+    if (allGraphData.nodes.length === 0 || timelineMax === 0) return allGraphData
+
+    const timestamps = allGraphData.nodes
+      .map(n => n.created_at ? new Date(n.created_at).getTime() : 0)
+      .filter(t => t > 0)
+    const minDate = Math.min(...timestamps)
+    const cutoffMs = minDate + timeline * (1000 * 60 * 60 * 24)
+    const cutoff = new Date(cutoffMs)
+
+    const visibleIds = new Set(
+      allGraphData.nodes
+        .filter(n => n.created_at && new Date(n.created_at).getTime() <= cutoff.getTime())
+        .map(n => n.id)
+    )
+    return {
+      nodes: allGraphData.nodes.filter(n => visibleIds.has(n.id)),
+      edges: allGraphData.edges.filter(e => visibleIds.has(e.source_id) && visibleIds.has(e.target_id)),
+    }
+  }, [allGraphData, timeline, timelineMax])
 
   const handleAsk = async (question: string) => {
     setQueryLoading(true)
@@ -42,6 +77,7 @@ export default function Home() {
     await triggerIngest()
     await triggerSurface()
     await loadGraph()
+    setTimeline(timelineMax)
     setIngesting(false)
   }
 
@@ -64,8 +100,8 @@ export default function Home() {
       <main className="flex-1 flex overflow-hidden">
         <div className="flex-1 relative">
           <ForceGraph
-            nodes={graph.nodes}
-            edges={graph.edges}
+            nodes={filteredGraph.nodes}
+            edges={filteredGraph.edges}
             highlightIds={highlightIds}
             onNodeClick={setSelectedNode}
           />
@@ -79,7 +115,13 @@ export default function Home() {
         <NodePanel node={selectedNode} onClose={() => { setSelectedNode(null); setHighlightIds(new Set()) }} />
       </main>
 
-      <TimelineSlider min={1} max={30} value={timeline} onChange={setTimeline} />
+      <TimelineSlider
+        min={timelineMin}
+        max={timelineMax}
+        value={timeline}
+        onChange={setTimeline}
+        earliestDate={earliestDate}
+      />
     </div>
   )
 }
