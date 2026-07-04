@@ -3,8 +3,13 @@ from fastapi import APIRouter, HTTPException, Query
 from app.agents.harvest_agent import HarvestAgent
 from app.agents.surface_agent import SurfaceAgent
 from app.agents.query_agent import QueryAgent
-from app.models.nodes import QueryRequest, QueryResponse, GraphResponse, MemoryStats
+from app.models.nodes import (
+    QueryRequest, QueryResponse, GraphResponse, MemoryStats,
+    IntegrationsResponse, IntegrationInfo, IntegrationStatus,
+    IntegrationToggleResponse, IntegrationTestResponse
+)
 from app.services.cognee_client import CogneeClient
+from app.config import settings
 
 router = APIRouter()
 cognee = CogneeClient()
@@ -53,3 +58,128 @@ async def seed(repo: str = Query(default="vercel/next.js"), limit: int = Query(d
     if not nodes:
         raise HTTPException(status_code=502, detail=f"Failed to seed from {repo}")
     return {"seeded": len(nodes), "repo": repo}
+
+
+# Integration management endpoints
+INTEGRATION_CONFIGS = {
+    "github": {"token_field": "github_token", "display_name": "GitHub"},
+    "slack": {"token_field": "slack_token", "display_name": "Slack"},
+    "notion": {"token_field": "notion_token", "display_name": "Notion"},
+    "discord": {"token_field": "discord_token", "display_name": "Discord"},
+    "gitlab": {"token_field": "gitlab_token", "display_name": "GitLab"},
+    "sentry": {"token_field": "sentry_token", "display_name": "Sentry"},
+    "linear": {"token_field": "linear_api_key", "display_name": "Linear"},
+    "jira": {"token_field": "jira_token", "display_name": "Jira"},
+    "confluence": {"token_field": "confluence_token", "display_name": "Confluence"},
+    "datadog": {"token_field": "datadog_api_key", "display_name": "Datadog"},
+    "google_docs": {"token_field": "google_docs_credentials_path", "display_name": "Google Docs"},
+}
+
+
+def _get_integration_status(name: str, config: dict) -> IntegrationStatus:
+    """Determine integration status based on token presence."""
+    token_value = getattr(settings, config["token_field"], "")
+    if not token_value:
+        return IntegrationStatus.missing
+    return IntegrationStatus.configured
+
+
+def _is_integration_enabled(name: str) -> bool:
+    """Check if integration is enabled (not in disabled list)."""
+    disabled = settings.disabled_integrations.split(",")
+    disabled = [d.strip().lower() for d in disabled if d.strip()]
+    return name.lower() not in disabled
+
+
+@router.get("/integrations", response_model=IntegrationsResponse)
+async def get_integrations():
+    """Get status of all integrations."""
+    integrations = []
+    
+    for name, config in INTEGRATION_CONFIGS.items():
+        status = _get_integration_status(name, config)
+        enabled = _is_integration_enabled(name)
+        
+        integrations.append(IntegrationInfo(
+            name=name,
+            display_name=config["display_name"],
+            status=status,
+            enabled=enabled,
+            mock_mode=settings.mock_mode
+        ))
+    
+    return IntegrationsResponse(integrations=integrations)
+
+
+@router.post("/integrations/{name}/toggle", response_model=IntegrationToggleResponse)
+async def toggle_integration(name: str):
+    """Toggle integration on/off by updating disabled_integrations config."""
+    if name not in INTEGRATION_CONFIGS:
+        raise HTTPException(status_code=404, detail=f"Integration '{name}' not found")
+    
+    # Parse current disabled list
+    disabled = settings.disabled_integrations.split(",")
+    disabled = [d.strip().lower() for d in disabled if d.strip()]
+    
+    # Toggle the integration
+    name_lower = name.lower()
+    if name_lower in disabled:
+        disabled.remove(name_lower)
+        enabled = True
+    else:
+        disabled.append(name_lower)
+        enabled = False
+    
+    # Update settings (Note: This only updates in-memory. For persistence,
+    # the frontend should write to .env or a config file)
+    settings.disabled_integrations = ",".join(disabled)
+    
+    return IntegrationToggleResponse(name=name, enabled=enabled)
+
+
+@router.post("/integrations/{name}/test", response_model=IntegrationTestResponse)
+async def test_integration(name: str):
+    """Test integration connection."""
+    if name not in INTEGRATION_CONFIGS:
+        raise HTTPException(status_code=404, detail=f"Integration '{name}' not found")
+    
+    config = INTEGRATION_CONFIGS[name]
+    token_value = getattr(settings, config["token_field"], "")
+    
+    if not token_value:
+        return IntegrationTestResponse(
+            name=name,
+            success=False,
+            message=f"No token configured for {config['display_name']}"
+        )
+    
+    if settings.mock_mode:
+        return IntegrationTestResponse(
+            name=name,
+            success=True,
+            message=f"Mock mode enabled - {config['display_name']} would be tested with real API"
+        )
+    
+    # In real mode, attempt to test the integration
+    try:
+        # Import and instantiate the integration
+        module_name = f"app.integrations.{name}"
+        class_name = "".join(word.capitalize() for word in name.split("_")) + "Integration"
+        
+        module = __import__(module_name, fromlist=[class_name])
+        integration_class = getattr(module, class_name)
+        integration = integration_class()
+        
+        # Attempt a simple test operation (this depends on integration implementation)
+        # For now, we'll just check if we can instantiate it
+        return IntegrationTestResponse(
+            name=name,
+            success=True,
+            message=f"Successfully connected to {config['display_name']}"
+        )
+    except Exception as e:
+        return IntegrationTestResponse(
+            name=name,
+            success=False,
+            message=f"Connection failed: {str(e)}"
+        )

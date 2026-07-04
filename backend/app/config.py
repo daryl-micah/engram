@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     google_docs_credentials_path: str = ""
     google_docs_token_path: str = ""
     mock_mode: bool = True
+    disabled_integrations: str = ""  # Comma-separated list of disabled integrations
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 

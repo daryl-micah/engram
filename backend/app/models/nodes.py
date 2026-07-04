@@ -51,3 +51,32 @@ class MemoryStats(BaseModel):
     total_edges: int
     node_counts: dict[str, int]
     stale_count: int
+
+
+class IntegrationStatus(str, Enum):
+    configured = "configured"
+    missing = "missing"
+    error = "error"
+
+
+class IntegrationInfo(BaseModel):
+    name: str
+    display_name: str
+    status: IntegrationStatus
+    enabled: bool
+    mock_mode: bool
+
+
+class IntegrationsResponse(BaseModel):
+    integrations: list[IntegrationInfo]
+
+
+class IntegrationToggleResponse(BaseModel):
+    name: str
+    enabled: bool
+
+
+class IntegrationTestResponse(BaseModel):
+    name: str
+    success: bool
+    message: str

@@ -26,30 +26,34 @@ class HarvestAgent(BaseAgent):
         self.cognee = CogneeClient()
         self.integrations = []
 
+        # Parse disabled integrations list
+        disabled = settings.disabled_integrations.split(",")
+        disabled = [d.strip().lower() for d in disabled if d.strip()]
+
         if self.mock_mode:
             logger.info("MOCK mode: HarvestAgent will use seed data")
         else:
-            if settings.github_token:
+            if settings.github_token and "github" not in disabled:
                 self.integrations.append(GitHubIntegration())
-            if settings.slack_token:
+            if settings.slack_token and "slack" not in disabled:
                 self.integrations.append(SlackIntegration())
-            if settings.notion_token:
+            if settings.notion_token and "notion" not in disabled:
                 self.integrations.append(NotionIntegration())
-            if settings.discord_token:
+            if settings.discord_token and "discord" not in disabled:
                 self.integrations.append(DiscordIntegration())
-            if settings.gitlab_token:
+            if settings.gitlab_token and "gitlab" not in disabled:
                 self.integrations.append(GitLabIntegration())
-            if settings.sentry_token:
+            if settings.sentry_token and "sentry" not in disabled:
                 self.integrations.append(SentryIntegration())
-            if settings.linear_api_key:
+            if settings.linear_api_key and "linear" not in disabled:
                 self.integrations.append(LinearIntegration())
-            if settings.jira_token:
+            if settings.jira_token and "jira" not in disabled:
                 self.integrations.append(JiraIntegration())
-            if settings.google_docs_credentials_path:
+            if settings.google_docs_credentials_path and "google_docs" not in disabled:
                 self.integrations.append(GoogleDocsIntegration())
-            if settings.datadog_api_key:
+            if settings.datadog_api_key and "datadog" not in disabled:
                 self.integrations.append(DatadogIntegration())
-            if settings.confluence_token:
+            if settings.confluence_token and "confluence" not in disabled:
                 self.integrations.append(ConfluenceIntegration())
 
     async def run(self) -> list[EngramNode]:
