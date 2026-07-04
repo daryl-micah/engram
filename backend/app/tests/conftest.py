@@ -1,6 +1,10 @@
 import os
 
 os.environ["MOCK_MODE"] = "true"
+# Tests exercise the routes directly without a Clerk token; disable auth so the
+# protected mutating endpoints remain reachable. The auth path itself is
+# covered separately in test_auth.py.
+os.environ["AUTH_ENABLED"] = "false"
 
 from typing import AsyncGenerator, Generator
 from datetime import datetime

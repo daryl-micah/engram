@@ -1,5 +1,6 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app.auth import require_auth
 from app.agents.harvest_agent import HarvestAgent
 from app.agents.surface_agent import SurfaceAgent
 from app.agents.query_agent import QueryAgent
@@ -12,19 +13,22 @@ from app.services.cognee_client import CogneeClient
 from app.config import settings
 
 router = APIRouter()
+
+# Single shared memory store: all agents and routes read/write the same
+# CogneeClient so ingested nodes are visible to /graph, /query, /surface, /stats.
 cognee = CogneeClient()
-harvest = HarvestAgent()
-surface = SurfaceAgent()
-query_agent = QueryAgent()
+harvest = HarvestAgent(cognee=cognee)
+surface = SurfaceAgent(cognee=cognee)
+query_agent = QueryAgent(cognee=cognee)
 
 
-@router.post("/ingest")
+@router.post("/ingest", dependencies=[Depends(require_auth)])
 async def ingest():
     nodes = await harvest.run()
     return {"ingested": len(nodes)}
 
 
-@router.post("/surface")
+@router.post("/surface", dependencies=[Depends(require_auth)])
 async def surface_run():
     result = await surface.run()
     return result
@@ -46,13 +50,13 @@ async def memory_stats():
     return await cognee.stats()
 
 
-@router.post("/forget")
+@router.post("/forget", dependencies=[Depends(require_auth)])
 async def forget(older_than_days: int = 30):
     stale = await cognee.forget(older_than_days=older_than_days)
     return {"forgotten": len(stale)}
 
 
-@router.post("/seed")
+@router.post("/seed", dependencies=[Depends(require_auth)])
 async def seed(repo: str = Query(default="vercel/next.js"), limit: int = Query(default=20)):
     nodes = await harvest.seed_from_repo(repo, limit=limit)
     if not nodes:
@@ -111,7 +115,11 @@ async def get_integrations():
     return IntegrationsResponse(integrations=integrations)
 
 
-@router.post("/integrations/{name}/toggle", response_model=IntegrationToggleResponse)
+@router.post(
+    "/integrations/{name}/toggle",
+    response_model=IntegrationToggleResponse,
+    dependencies=[Depends(require_auth)],
+)
 async def toggle_integration(name: str):
     """Toggle integration on/off by updating disabled_integrations config."""
     if name not in INTEGRATION_CONFIGS:
@@ -137,7 +145,11 @@ async def toggle_integration(name: str):
     return IntegrationToggleResponse(name=name, enabled=enabled)
 
 
-@router.post("/integrations/{name}/test", response_model=IntegrationTestResponse)
+@router.post(
+    "/integrations/{name}/test",
+    response_model=IntegrationTestResponse,
+    dependencies=[Depends(require_auth)],
+)
 async def test_integration(name: str):
     """Test integration connection."""
     if name not in INTEGRATION_CONFIGS:

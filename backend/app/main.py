@@ -1,23 +1,31 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import router
-
-app = FastAPI(title="Engram", version="0.1.0")
-
+from app.api.routes import router, cognee
 from app.config import settings
 
-origins = ["*"] if settings.mock_mode else [
-    "http://localhost:3000",
-    "https://localhost:3000",
-]
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Initialize the single shared memory store before serving requests.
+    await cognee.initialize()
+    yield
+
+
+app = FastAPI(title="Engram", version="0.1.0", lifespan=lifespan)
+
+# Explicit allowlist only — never "*", in any mode. The browser reaches this
+# API through the frontend's own server-side proxy (which forwards a Clerk
+# Bearer token), so no credentialed cross-origin requests are expected; keeping
+# credentials off avoids the spec-invalid wildcard+credentials combination.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=settings.cors_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(router, prefix="/api")
